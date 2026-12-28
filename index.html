@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b1714">
+<title>ห้องสั่งได้ด้วยมือ · Hand-Controlled Room</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.13"></script>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+<style>
+  :root{--accent:#ffd08a}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1b1714;color:#fff;font-family:Anuphan,"Noto Sans Thai",Thonburi,system-ui,sans-serif}
+  [hidden]{display:none!important}
+  #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .glass{background:rgba(28,23,20,.56);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+  button{cursor:pointer;touch-action:manipulation}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .btn{min-height:44px;border-radius:12px;background:rgba(255,255,255,.12);transition:background .2s}
+  .btn:hover{background:rgba(255,255,255,.22)}
+  .main{background:var(--accent);color:#1b1714;font-weight:600}
+  .main:hover{background:var(--accent);filter:brightness(1.08)}
+  .chip[aria-pressed=true]{background:var(--accent);color:#1b1714;font-weight:600}
+  .page{position:fixed;inset:0;z-index:20;display:flex;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:rgba(20,15,12,.3)}
+  .page>div{margin:auto}
+  .hand{stroke:currentColor;fill:currentColor;stroke-linecap:round;stroke-linejoin:round}
+  .hand .dot{fill:var(--accent);stroke:none}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--accent) var(--v,70%),rgba(255,255,255,.22) var(--v,70%))}
+  input[type=range]::-moz-range-track{height:8px;border-radius:8px;background:rgba(255,255,255,.22)}
+  input[type=range]::-moz-range-progress{height:8px;border-radius:8px;background:var(--accent)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0006}
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:#fff}
+  #temp::-webkit-slider-runnable-track{background:linear-gradient(90deg,#ff8f3a,#ffd9a6,#fff,#bcd6ff)}
+  #temp::-moz-range-track{background:linear-gradient(90deg,#ff8f3a,#ffd9a6,#fff,#bcd6ff)} #temp::-moz-range-progress{background:none}
+  /* phone portrait: panel along the bottom, camera sits on top of its right corner */
+  #dock{position:fixed;z-index:10;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}
+  #dock>*{pointer-events:auto}
+  #panel{width:100%}
+  #pip{width:150px}
+  #top{position:fixed;z-index:10;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+  #top>*{pointer-events:auto}
+  @media(min-width:700px){
+    #dock{flex-direction:row-reverse;align-items:flex-end;justify-content:space-between;left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));bottom:20px}
+    #top{left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));top:20px}
+    #panel{width:min(400px,54vw)} #pip{width:min(260px,30vw)}
+  }
+  @media(max-height:480px) and (min-width:560px){
+    #dock{flex-direction:row-reverse;align-items:flex-end;justify-content:space-between}
+    #panel{width:330px;padding:10px!important} #pip{width:170px}
+    #pageHow>div{padding:14px 20px} #pageHow h1{margin-bottom:8px} #howCards>div{padding:6px 10px;gap:8px;flex-direction:row;text-align:left} #howCards>div>div:first-child{width:44px} #howCards h2{font-size:16px} #pageHow p{margin-top:6px;font-size:14px;line-height:1.3} #howCards p{margin-top:0} #pageHow h1{font-size:20px} #enter{margin-top:10px;padding-block:8px}
+  }
+  @media(prefers-reduced-motion:no-preference){
+    .sway{animation:sway 1.8s ease-in-out infinite} .bob{animation:bob 1.8s ease-in-out infinite}
+    @keyframes sway{50%{transform:translateX(12px)}0%,100%{transform:translateX(-12px)}}
+    @keyframes bob{50%{transform:translateY(-9px)}0%,100%{transform:translateY(9px)}}
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<p id="boot" class="fixed inset-0 z-30 flex items-center justify-center p-6 text-center text-lg" style="background:#1b1714">กำลังจัดห้อง… · Preparing the room…</p>
+<script>
+  // Plain script, so the visitor still gets a message when the 3D module itself cannot load.
+  const bootFail = () => { const b = document.getElementById('boot'); if (b) b.textContent = 'เปิดห้อง 3 มิติไม่ได้ กรุณาเช็กอินเทอร์เน็ตหรืออัปเดตเบราว์เซอร์แล้วโหลดใหม่ · Could not open the 3D room. Check your connection or update your browser, then reload.' }
+  addEventListener('error', bootFail); const bootTimer = setTimeout(bootFail, 25000)
+</script>
+
+<!-- 1. language -->
+<section id="pageLang" class="page">
+  <div class="glass w-full max-w-md rounded-3xl p-7 text-center">
+    <div id="langHand" class="mx-auto mb-3 w-24"></div>
+    <h1 class="text-3xl font-semibold leading-snug">ห้องสั่งได้ด้วยมือ</h1>
+    <p class="mb-6 text-lg text-white/80">Hand-Controlled Room</p>
+    <div class="grid grid-cols-2 gap-3">
+      <button class="btn main py-4 text-xl" data-lang="th" lang="th">ไทย</button>
+      <button class="btn main py-4 text-xl" data-lang="en" lang="en">English</button>
+    </div>
+  </div>
+</section>
+
+<!-- 2. how to -->
+<section id="pageHow" class="page" hidden>
+  <div class="glass w-full max-w-5xl rounded-3xl p-5 sm:p-8">
+    <h1 class="mb-4 text-2xl font-semibold sm:text-3xl" data-i="howTitle"></h1>
+    <div id="howCards" class="grid gap-2 sm:grid-cols-3 lg:grid-cols-6 sm:gap-3"></div>
+    <p class="mt-4 text-white/85" data-i="howTip"></p>
+    <button id="enter" class="btn main mt-5 w-full py-3 text-lg" data-i="enter"></button>
+  </div>
+</section>
+
+<!-- 3. main -->
+<main id="pageMain" hidden>
+  <div id="top">
+    <div class="glass flex items-center gap-3 rounded-2xl px-3 py-2">
+      <div id="stHand" class="w-9 shrink-0"></div>
+      <div>
+        <p id="stText" class="font-medium leading-snug" role="status"></p>
+        <p class="text-sm leading-snug text-white/80"><span id="stPreset"></span> · <span data-i="light" class="max-sm:hidden"></span> <b id="stLevel" class="tabular-nums"></b> · <b id="stTemp" class="tabular-nums"></b></p>
+      </div>
+    </div>
+    <div class="flex shrink-0 gap-2">
+      <button id="langBtn" class="btn glass w-12 font-medium"></button>
+      <button id="helpBtn" class="btn glass w-12 text-lg font-semibold">?</button>
+    </div>
+  </div>
+
+  <div id="dock">
+    <div id="pip" class="glass overflow-hidden rounded-2xl">
+      <video id="video" playsinline muted aria-hidden="true" tabindex="-1" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+      <div class="relative">
+        <canvas id="cam" class="block w-full" hidden></canvas>
+        <p id="camMsg" class="px-3 pt-3 text-sm leading-snug text-white/85" role="status"></p>
+      </div>
+      <div class="p-2"><button id="camBtn" class="btn main w-full px-2 text-sm"></button></div>
+    </div>
+    <div id="panel" class="glass rounded-3xl p-4">
+      <div id="presets" class="grid grid-cols-4 gap-1.5"></div>
+      <label class="mt-2 flex items-center gap-3"><span data-i="light" class="w-20 shrink-0"></span>
+        <input id="level" type="range" min="0" max="100" value="70"><output id="levelOut" class="w-12 shrink-0 text-right tabular-nums"></output></label>
+      <label class="flex items-center gap-3"><span data-i="temp" class="w-20 shrink-0"></span>
+        <input id="temp" type="range" min="2200" max="6500" step="50"><output id="tempOut" class="w-12 shrink-0 whitespace-nowrap text-right text-sm tabular-nums"></output></label>
+      <div id="mats" class="mt-1 grid grid-cols-3 gap-1.5"></div>
+      <div class="mt-1.5 grid grid-cols-2 gap-1.5">
+        <button id="curtainBtn" class="btn px-2"></button>
+        <button id="layoutBtn" class="btn px-2" data-i="layout"></button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+
+const $ = id => document.getElementById(id)
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
+const lerp = (a, b, k) => a + (b - a) * k
+
+/* ───────── Text ───────── */
+const T = {
+  th: { howTitle: 'ใช้มือสั่งห้องได้ 6 แบบ', howTip: 'ยกมือห่างกล้องราว 50 ซม. ให้เห็นทั้งมือ ไม่มีกล้องก็กดปุ่มบนจอแทนได้ ภาพจากกล้องอยู่ในเครื่องคุณเท่านั้น', enter: 'เข้าห้อง',
+    light: 'ความสว่าง', temp: 'สีแสง', nextOf: 'เปลี่ยนสี', parts: ['ผนัง', 'โซฟา', 'พื้น'], mats: [['ขาวอุ่น', 'เขียวเซจ', 'ดินเผา', 'น้ำเงินเข้ม', 'เทาคอนกรีต'], ['ลินินเขียวเซจ', 'ลินินส้มอิฐ', 'กำมะหยี่น้ำเงิน', 'ผ้าถักสีครีม', 'หนังสีน้ำตาล'], ['ไม้โอ๊ก', 'ไม้วอลนัต', 'ไม้แอชสีอ่อน', 'หินอ่อน']], two: 'กำลังปรับสีแสง', layout: 'ย้ายเฟอร์นิเจอร์', curtainOpen: 'เปิดม่าน', curtainClose: 'ปิดม่าน', help: 'วิธีใช้', switchLang: 'Switch to English',
+    camStart: 'เปิดกล้อง', camStop: 'ปิดกล้อง', camOff: 'เปิดกล้องเพื่อสั่งด้วยมือ', camLoad: 'กำลังเปิดกล้องและตัวจับมือ…',
+    errDenied: 'ยังไม่ได้รับอนุญาตให้ใช้กล้อง กดไอคอนกล้องหรือแม่กุญแจบนแถบที่อยู่เพื่ออนุญาต แล้วลองใหม่', errNone: 'ไม่พบกล้อง ใช้ปุ่มบนจอแทนได้', errBusy: 'เปิดกล้องไม่ได้ อาจมีแอปอื่นใช้อยู่', errInApp: 'แอปนี้เปิดกล้องให้เว็บไม่ได้ เปิดลิงก์นี้ใน Safari หรือ Chrome แทน', errFrame: 'หน้านี้ใช้กล้องไม่ได้ ใช้ปุ่มบนจอแทนได้ครบทุกอย่าง', errHttps: 'กล้องใช้ได้เมื่อเปิดเว็บผ่าน https:// เท่านั้น', errNet: 'โหลดตัวจับมือไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่',
+    off: 'ยังไม่ได้เปิดกล้อง', none: 'ยกมือให้กล้องเห็น', other: 'เห็นมือแล้ว', move: 'มือกำลังเคลื่อนที่', point: 'กำลังปรับความสว่าง', palm: 'แบมือ เปิดม่าน', fist: 'กำมือ ปิดม่าน', next: 'ปัดขวา แสงถัดไป', prev: 'ปัดซ้าย แสงก่อนหน้า',
+    presets: ['เช้า', 'เย็น', 'กลางคืน', 'นีออน'],
+    how: [['ปัดซ้าย-ขวา', 'เปลี่ยนแสงในห้อง'], ['ชูนิ้วชี้ ขึ้น-ลง', 'ปรับความสว่าง'], ['ชู 2 นิ้ว ขึ้น-ลง', 'ขึ้น\u00a0=\u00a0ขาว ลง\u00a0=\u00a0อุ่น'], ['ชู 3 นิ้ว แล้วปัด', 'เปลี่ยนสีและวัสดุ มือสูง = ผนัง กลาง = โซฟา ต่ำ = พื้น'], ['แบมือค้างไว้', 'เปิดม่าน'], ['กำมือค้างไว้', 'ปิดม่าน']] },
+  en: { howTitle: 'Six ways to control the room', howTip: 'Hold your whole hand in view, about 50 cm from the camera. No camera? Use the on-screen buttons. Camera images stay on your device.', enter: 'Enter the room',
+    light: 'Brightness', temp: 'Light tone', nextOf: 'Change', parts: ['Wall', 'Sofa', 'Floor'], mats: [['Warm white', 'Sage', 'Terracotta', 'Deep blue', 'Concrete grey'], ['Sage linen', 'Rust linen', 'Navy velvet', 'Cream knit', 'Tan leather'], ['Oak', 'Walnut', 'Pale ash', 'Marble']], two: 'Adjusting light tone', layout: 'Move furniture', curtainOpen: 'Open curtains', curtainClose: 'Close curtains', help: 'How to use', switchLang: 'เปลี่ยนเป็นภาษาไทย',
+    camStart: 'Start Camera', camStop: 'Stop camera', camOff: 'Turn on the camera to use your hand', camLoad: 'Starting camera and hand tracking…',
+    errDenied: 'Camera access is blocked. Allow it from the camera or lock icon in the address bar, then try again.', errNone: 'No camera found. You can use the buttons instead.', errBusy: 'Could not open the camera. Another app may be using it.', errInApp: 'This app does not give web pages the camera. Open the link in Safari or Chrome.', errFrame: 'The camera is not available on this page. The on-screen buttons do everything.', errHttps: 'The camera only works when this page is opened over https://', errNet: 'Could not load hand tracking. Check your connection and try again.',
+    off: 'Camera is off', none: 'Show your hand to the camera', other: 'Hand detected', move: 'Hand moving', point: 'Adjusting brightness', palm: 'Open palm: curtains open', fist: 'Fist: curtains close', next: 'Swipe right: next light', prev: 'Swipe left: previous light',
+    presets: ['Morning', 'Sunset', 'Night', 'Neon'],
+    how: [['Swipe left or right', 'Change the lighting'], ['Point, move up or down', 'Set the brightness'], ['Two fingers, up or down', 'Up is cool, down is warm'], ['Three fingers, swipe', 'Change materials. High: wall, middle: sofa, low: floor'], ['Hold an open palm', 'Open the curtains'], ['Hold a fist', 'Close the curtains']] }
+}
+let lang = 'th'
+const t = k => T[lang][k]
+
+/* ───────── Hand poses: 21 landmarks each, shared by the icons and the self-check ───────── */
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]]
+const PALM = [[50,92],[36,84],[25,73],[17,63],[10,55],[36,55],[32,38],[30,27],[28,17],[48,52],[47,33],[47,21],[47,10],[59,55],[62,37],[63,26],[64,16],[69,61],[75,48],[79,39],[82,31]]
+const FIST = PALM.map(p => [...p])
+;[[1,36,82],[2,29,72],[3,35,65],[4,49,66]].forEach(([i, x, y]) => FIST[i] = [x, y])
+;[5, 9, 13, 17].forEach(m => { const [x, y] = PALM[m]; FIST[m+1] = [x, y-11]; FIST[m+2] = [x, y+1]; FIST[m+3] = [x, y+11] })
+const POINT = FIST.map((p, i) => i > 4 && i < 9 ? PALM[i] : p)
+const TWO = POINT.map((p, i) => i > 8 && i < 13 ? PALM[i] : p)
+const TRI = TWO.map((p, i) => i > 12 && i < 17 ? PALM[i] : p)
+const handSVG = (pose, cls = '') => `<svg viewBox="0 0 100 104" class="hand" aria-hidden="true"><g class="${cls}">
+  <path d="M${[0,1,5,9,13,17].map(i => pose[i]).join('L')}Z" stroke-width="10"/>
+  ${BONES.map(([a, b]) => `<path d="M${pose[a]}L${pose[b]}" stroke-width="11" fill="none"/>`).join('')}
+  ${pose.map(([x, y]) => `<circle class="dot" cx="${x}" cy="${y}" r="2.6"/>`).join('')}</g></svg>`
+
+/* ───────── Gesture engine: pure logic, landmarks in, callbacks out ───────── */
+const HOLD = 400, COOLDOWN = 1200
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+function classify(lm) {
+  const r = [5, 9, 13, 17].map(m => dist(lm[m+3], lm[0]) / dist(lm[m+1], lm[0]))   // fingertip vs middle joint, seen from the wrist
+  const up = r.map(v => v > 1.12)
+  if (up.every(Boolean)) return 'palm'
+  if (up[0] && !up[1] && !up[2] && !up[3]) return 'point'
+  if (up[0] && up[1] && !up[2] && !up[3]) return 'two'
+  if (up[0] && up[1] && up[2] && !up[3]) return 'three'
+  return r.every(v => v < 1) ? 'fist' : 'other'
+}
+function makeGestures(on) {
+  let hist = [], cool = 0, pose = '', since = 0, win = 500
+  return (lm, now) => {
+    if (!lm) { pose = ''; win = 900; return 'none' }   // fast swipes blur and drop out for a moment: look further back when the hand returns
+    const pts = [0, 5, 9, 13, 17]
+    const p = { x: 1 - pts.reduce((s, i) => s + lm[i].x, 0) / 5, y: pts.reduce((s, i) => s + lm[i].y, 0) / 5, t: now, c: classify(lm) }  // mirrored, like the preview
+    hist = hist.filter(h => now - h.t < win); hist.push(p); win = 500
+    const from = hist.find(h => h.t >= cool)
+    if (from) {
+      const dx = p.x - from.x, dy = p.y - from.y
+      if (Math.abs(dx) > .24 && Math.abs(dx) > 1.8 * Math.abs(dy)) {
+        const three = hist.filter(h => h.c === 'three').length * 2 > hist.length   // fingers blur mid-swipe, so go by the majority
+        cool = now + COOLDOWN; hist = []; since = now
+        three ? on.material(Math.sign(dx)) : on.swipe(Math.sign(dx)); return 'swipe'
+      }
+    }
+    if (p.c !== pose) { pose = p.c; since = now }
+    const recent = hist.find(h => now - h.t < 180)
+    if (Math.abs(p.x - recent.x) > .05) { since = now; return 'move' }   // no curtain or dimming in the middle of a swipe
+    if (pose === 'point' && now - since > 150) on.level(clamp((.8 - lm[8].y) / .6))
+    if (pose === 'two' && now - since > 150) on.temp(clamp((.8 - (lm[8].y + lm[12].y) / 2) / .6))
+    if (pose === 'three' && now - since > 150) on.part(p.y < .36 ? 0 : p.y < .58 ? 1 : 2)
+    if (now - since > HOLD) { if (pose === 'palm') on.curtain(true); if (pose === 'fist') on.curtain(false) }
+    return pose
+  }
+}
+
+/* ───────── State and UI ───────── */
+const S = { preset: 0, level: .7, kelvin: 3700, open: true, layout: 0, part: 1, mats: [0, 0, 0], cam: 'off', status: 'off' }
+const ACCENT = ['#ffd08a', '#ff9d6b', '#a9c3ff', '#ff7ad9']
+const HAND = { palm: PALM, fist: FIST, point: POINT, two: TWO, three: TRI }
+let statusLock = 0
+
+function setStatus(k, lock = 0) {
+  const now = performance.now()
+  if (!lock && now < statusLock) return
+  statusLock = lock ? now + lock : 0
+  if (S.status !== k) { S.status = k; drawStatus() }
+}
+function drawStatus() {
+  $('stText').textContent = S.status === 'three' ? `${t('parts')[S.part]}: ${t('mats')[S.part][S.mats[S.part]]}` : t(S.status)
+  $('stHand').innerHTML = handSVG(HAND[S.status] || PALM)
+  $('stHand').style.opacity = S.status === 'off' || S.status === 'none' ? .4 : 1
+}
+const SWATCH = [['#e4dace', '#a9b8a3', '#c08565', '#3d5268', '#a5a5a1'], ['#8aa89e', '#c9774d', '#33507d', '#efe4d0', '#a9683a'], ['#b98a5c', '#6b4730', '#d9c3a0', '#e6e4e0']]
+function pickPart(i) { if (S.part !== i) { S.part = i; glow[i] = 1; drawStatus() } }
+function nextMat(i, d = 1) { const n = SWATCH[i].length; S.part = i; S.mats[i] = (S.mats[i] + d + n) % n; glow[i] = 1; dress(i); drawStatus(); sync() }
+const glow = [0, 0, 0]
+function sync() {
+  ;[...$('mats').children].forEach((b, i) => { b.setAttribute('aria-label', `${t('nextOf')} ${t('parts')[i]}: ${t('mats')[i][S.mats[i]]}`); b.firstChild.style.background = SWATCH[i][S.mats[i]] })
+  document.documentElement.style.setProperty('--accent', ACCENT[S.preset])
+  const pct = Math.round(S.level * 100) + '%'
+  $('stPreset').textContent = t('presets')[S.preset]
+  $('stLevel').textContent = $('levelOut').textContent = pct
+  $('level').value = Math.round(S.level * 100); $('level').style.setProperty('--v', pct)
+  $('temp').value = S.kelvin; $('stTemp').textContent = $('tempOut').textContent = Math.round(S.kelvin / 50) * 50 + ' K'
+  $('curtainBtn').textContent = t(S.open ? 'curtainClose' : 'curtainOpen')
+  ;[...$('presets').children].forEach((b, i) => b.setAttribute('aria-pressed', i === S.preset))
+}
+function drawCam() {
+  $('camBtn').textContent = t(S.cam === 'on' ? 'camStop' : 'camStart')
+  $('camBtn').disabled = S.cam === 'camLoad'; $('camBtn').style.opacity = S.cam === 'camLoad' ? .5 : 1
+  $('cam').hidden = S.cam !== 'on'; $('camMsg').hidden = S.cam === 'on'
+  if (S.cam !== 'on') $('camMsg').textContent = t(S.cam === 'off' ? 'camOff' : S.cam)
+}
+function setLang(l) {
+  lang = l; document.documentElement.lang = l
+  document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i))
+  $('howCards').innerHTML = [[PALM, 'sway'], [POINT, 'bob'], [TWO, 'bob'], [TRI, 'sway'], [PALM, ''], [FIST, '']].map(([p, c], i) =>
+    `<div class="flex items-center gap-4 rounded-2xl bg-white/10 px-4 py-2 sm:flex-col sm:py-5 sm:text-center"><div class="w-14 shrink-0 sm:w-20">${handSVG(p, c)}</div><div><h2 class="text-lg font-semibold leading-snug">${t('how')[i][0]}</h2><p class="text-white/85">${t('how')[i][1]}</p></div></div>`).join('')
+  $('presets').innerHTML = t('presets').map((n, i) => `<button class="btn chip px-1 text-sm" data-p="${i}">${n}</button>`).join('')
+  $('mats').innerHTML = t('parts').map((n, i) => `<button class="btn flex items-center justify-center gap-2 px-1" data-m="${i}"><i class="h-5 w-5 rounded-full border-2 border-white/80"></i>${n}</button>`).join('')
+  $('langBtn').textContent = l === 'th' ? 'EN' : 'ไทย'; $('langBtn').setAttribute('aria-label', t('switchLang'))
+  $('helpBtn').setAttribute('aria-label', t('help'))
+  drawStatus(); drawCam(); sync()
+}
+const show = id => ['pageLang', 'pageHow', 'pageMain'].forEach(p => $(p).hidden = p !== id)
+
+$('langHand').innerHTML = handSVG(PALM)
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); show('pageHow') })
+$('enter').onclick = () => show('pageMain')
+$('helpBtn').onclick = () => show('pageHow')
+$('langBtn').onclick = () => setLang(lang === 'th' ? 'en' : 'th')
+$('presets').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { S.preset = +b.dataset.p; sync() } }
+$('mats').onclick = e => { const b = e.target.closest('[data-m]'); if (b) nextMat(+b.dataset.m) }
+$('level').oninput = e => { S.level = e.target.value / 100; sync() }
+$('temp').oninput = e => { S.kelvin = +e.target.value; sync() }
+$('curtainBtn').onclick = () => { S.open = !S.open; sync() }
+$('layoutBtn').onclick = () => { S.layout ^= 1 }
+
+const gestures = makeGestures({
+  swipe: d => { S.preset = (S.preset + d + 4) % 4; sync(); setStatus(d > 0 ? 'next' : 'prev', 1000) },
+  level: v => { S.level = lerp(S.level, v, .4); if (Math.abs(S.level - v) < .006) S.level = v; sync() },
+  part: pickPart,
+  material: d => { nextMat(S.part, d); setStatus('three', 1000) },
+  temp: v => { S.kelvin = lerp(S.kelvin, KMIN + v * (KMAX - KMIN), .4); sync() },
+  curtain: o => { if (S.open !== o) { S.open = o; sync() } }
+})
+
+/* ───────── Camera and MediaPipe (loaded only when asked for) ───────── */
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/'
+const HANDS = MP + 'hands@0.4.1675469240/'
+const loadScript = src => new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous'
+  s.onload = ok; s.onerror = () => { s.remove(); no(new Error('net')) }; document.head.append(s)
+})
+let hands, camera
+const video = $('video'), cam = $('cam'), cx = cam.getContext('2d')
+
+function onResults(r) {
+  if (S.cam !== 'on') return
+  const w = r.image.width, h = r.image.height, lm = r.multiHandLandmarks?.[0]
+  if (cam.width !== w || cam.height !== h) { cam.width = w; cam.height = h }
+  cx.save(); cx.translate(w, 0); cx.scale(-1, 1); cx.drawImage(r.image, 0, 0, w, h)
+  if (lm) {
+    cx.lineWidth = w / 90; cx.lineCap = 'round'; cx.strokeStyle = '#fff'; cx.fillStyle = ACCENT[S.preset]
+    cx.beginPath(); BONES.forEach(([a, b]) => { cx.moveTo(lm[a].x * w, lm[a].y * h); cx.lineTo(lm[b].x * w, lm[b].y * h) }); cx.stroke()
+    lm.forEach(p => { cx.beginPath(); cx.arc(p.x * w, p.y * h, w / 65, 0, 7); cx.fill() })
+  }
+  cx.restore()
+  const g = gestures(lm, performance.now())
+  if (g !== 'swipe') setStatus(g)
+}
+async function startCam() {
+  const fail = k => { stopCam(); S.cam = k; drawCam() }
+  const inApp = /\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent), framed = window.self !== window.top
+  if (!navigator.mediaDevices?.getUserMedia) return fail(inApp ? 'errInApp' : 'errHttps')
+  S.cam = 'camLoad'; drawCam()
+  try {   // ask first: camera_utils answers a refusal with a raw alert()
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); s.getTracks().forEach(x => x.stop())
+  } catch (e) { return fail(inApp ? 'errInApp' : framed ? 'errFrame' : e.name === 'NotAllowedError' ? 'errDenied' : e.name === 'NotFoundError' ? 'errNone' : 'errBusy') }
+  try {
+    if (!window.Hands) await loadScript(HANDS + 'hands.js')
+    if (!window.Camera) await loadScript(MP + 'camera_utils@0.3.1675466862/camera_utils.js')
+    if (!hands) {
+      const h = new window.Hands({ locateFile: f => HANDS + f })
+      h.setOptions({ maxNumHands: 1, modelComplexity: matchMedia('(pointer:coarse)').matches ? 0 : 1, minDetectionConfidence: .65, minTrackingConfidence: .55 })
+      h.onResults(onResults); await h.initialize(); hands = h
+    }
+  } catch (e) { console.error(e); return fail('errNet') }
+  try {
+    camera = new window.Camera(video, { width: 640, height: 480, facingMode: 'user', onFrame: async () => { if (S.cam === 'on') await hands.send({ image: video }) } })
+    await camera.start()
+    S.cam = 'on'; drawCam(); setStatus('none')
+  } catch (e) { console.error(e); fail('errBusy') }
+}
+function stopCam() {
+  camera?.stop(); camera = null
+  video.srcObject?.getTracks().forEach(x => x.stop()); video.srcObject = null
+  S.cam = 'off'; statusLock = 0; setStatus('off'); drawCam()
+}
+$('camBtn').onclick = () => S.cam === 'on' ? stopCam() : startCam()
+
+/* ───────── 3D room (metres) ───────── */
+const coarse = matchMedia('(pointer:coarse)').matches
+const renderer = new THREE.WebGLRenderer({ canvas: $('stage'), antialias: true, powerPreference: 'high-performance' })
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false
+const scene = new THREE.Scene(); scene.background = new THREE.Color()
+const camera3 = new THREE.PerspectiveCamera(42, 1, .1, 60); camera3.position.set(1.5, 1.6, 5.7)
+const orbit = new OrbitControls(camera3, renderer.domElement)
+Object.assign(orbit, { enableDamping: true, dampingFactor: .06, enablePan: false, minDistance: 3, maxDistance: 8, minPolarAngle: 1.05, maxPolarAngle: 1.56, minAzimuthAngle: -.75, maxAzimuthAngle: .75, rotateSpeed: .5 })
+orbit.target.set(0, 1.08, -.9)
+// slow drift until the visitor takes hold of the view
+let drift = !matchMedia('(prefers-reduced-motion:reduce)').matches, driftDir = 1
+orbit.addEventListener('start', () => drift = false)
+
+/* textures are drawn here, so there are no image files to download */
+const R = Math.random
+const canvasTex = (w, h, draw, rx = 1, ry = 1) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h)
+  const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(rx, ry); x.anisotropy = 8; return x
+}
+const woodTex = (hue, sat, lig, rows, size, rx, ry) => canvasTex(size, size, (g, w, h) => {
+  const ph = h / rows, u = w / 1024
+  for (let r = 0; r < rows; r++) for (let x = -R() * 400 * u, len; x < w; x += len) {
+    len = (330 + R() * 300) * u
+    const l = lig + R() * 9 - 4.5, y0 = r * ph
+    g.save(); g.beginPath(); g.rect(x, y0, len, ph); g.clip()
+    g.fillStyle = `hsl(${hue + R() * 5} ${sat + R() * 6}% ${l}%)`; g.fillRect(x, y0, len, ph)
+    const knot = x + len * (.2 + R() * .6), ky = y0 + ph * R(), bend = R() > .55 ? ph * .35 : ph * .06   // grain lines flow around a knot
+    for (let k = 0; k < 46; k++) {
+      const y = y0 + ph * k / 46 + R() * 3, push = Math.sign(y - ky) * bend * Math.exp(-Math.abs(y - ky) / ph * 3)
+      g.strokeStyle = `hsla(${hue - 6},${sat + 12}%,${l * (.35 + R() * .35)}%,${.05 + R() * .22})`; g.lineWidth = (.5 + R() * 1.6) * u
+      g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(knot - 90 * u, y, knot - 40 * u, y + push, knot, y + push); g.bezierCurveTo(knot + 40 * u, y + push, knot + 90 * u, y, x + len, y + R() * 4 - 2); g.stroke()
+    }
+    for (let k = 0; k < 90; k++) { g.fillStyle = `rgba(35,18,6,${R() * .2})`; g.fillRect(x + R() * len, y0 + R() * ph, (6 + R() * 26) * u, .8 * u) }
+    g.restore()
+    if (rows > 2) { g.fillStyle = 'rgba(22,11,4,.75)'; g.fillRect(x, y0, 1.6 * u, ph); g.fillRect(x, y0, len, 1.6 * u) }
+  }
+}, rx, ry)
+const threads = (gap, depth) => canvasTex(512, 512, (g, w, h) => {   // over-under weave
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h)
+  for (let y = 0; y < h; y += gap) for (let x = 0; x < w; x += gap) {
+    const over = (x / gap + y / gap) & 1, s = 255 - depth * (.25 + R() * .75) - (over ? depth * .35 : 0)
+    g.fillStyle = `rgb(${s},${s},${s})`; over ? g.fillRect(x, y + 1, gap, gap - 2) : g.fillRect(x + 1, y, gap - 2, gap)
+    g.fillStyle = `rgba(0,0,0,${depth / 330})`; over ? g.fillRect(x, y + gap - 1, gap, 1) : g.fillRect(x + gap - 1, y, 1, gap)
+  }
+}, 4, 4)
+const linen = threads(8, 42), knit = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#dedede'; g.fillRect(0, 0, w, h); g.lineWidth = 7; g.lineCap = 'round'
+  for (let x = 0; x < w; x += 32) for (let y = -16; y < h; y += 16) for (const s of [-1, 1]) { g.strokeStyle = '#aaa'; g.beginPath(); g.moveTo(x + 16 + s * 13, y + 2); g.lineTo(x + 16 + s * 2, y + 16); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(x + 16 + s * 13, y); g.lineTo(x + 16 + s * 2, y + 14); g.stroke(); g.lineWidth = 7 }
+}, 5, 5)
+const plaster = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#eee'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.strokeStyle = `rgba(${R() > .5 ? '255,255,255' : '150,150,150'},${R() * .16})`; g.lineWidth = 1 + R() * 5; const x = R() * w, y = R() * h, a = R() * 6.3; g.beginPath(); g.arc(x, y, 14 + R() * 30, a, a + 1); g.stroke() } }, 3, 3)
+
+const mat = (color, roughness = .8, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...o })
+const cloth = (color, tex = linen, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .95, map: tex, bumpMap: tex, bumpScale: 2.2, sheen: .5, sheenRoughness: .55, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#fff'), .5), ...o })
+const floorTex = woodTex(29, 30, 47, 14, coarse ? 1024 : 2048, 2.2, 3.36), oakTex = woodTex(28, 34, 50, 1, 1024, 1, 1), walnutTex = woodTex(22, 34, 25, 1, 512, 1, 1)
+const M = {
+  wall: mat('#e4dace', .94, { bumpMap: plaster, bumpScale: .5 }), ceiling: mat('#f1ece5', .96),
+  floor: new THREE.MeshPhysicalMaterial({ map: floorTex, bumpMap: floorTex, bumpScale: 1.6, roughness: .5, clearcoat: .22, clearcoatRoughness: .32 }),
+  oak: mat('#fff', .48, { map: oakTex, bumpMap: oakTex, bumpScale: .6 }), walnut: mat('#fff', .42, { map: walnutTex }),
+  white: mat('#f3eee6', .5), paper: mat('#efe8da', .95), sofa: cloth('#8aa89e'), cushion: cloth('#dd8a57'), cushion2: cloth('#f4e9d6'), throw: cloth('#e6d3b4', knit, { side: THREE.DoubleSide, bumpScale: 3 }), pouf: cloth('#f3e6cf', knit, { bumpScale: 3 }),
+  metal: mat('#24211f', .4, { metalness: .85 }), brass: mat('#c09455', .26, { metalness: 1 }), ceramic: new THREE.MeshPhysicalMaterial({ color: '#e7dfd2', roughness: .38, clearcoat: .5, clearcoatRoughness: .2, side: THREE.DoubleSide }), clay: mat('#b06a4c', .82, { bumpMap: plaster, bumpScale: .8 }),
+  shade: mat('#fff1db', .95, { map: linen, bumpMap: linen, bumpScale: 1, emissiveMap: linen, side: THREE.DoubleSide }),
+  curtain: new THREE.MeshPhysicalMaterial({ color: '#ebe1d1', roughness: .95, sheen: .35, sheenRoughness: .6, sheenColor: new THREE.Color('#fff'), side: THREE.DoubleSide, emissive: '#fff' }),
+  leaf: new THREE.MeshPhysicalMaterial({ roughness: .42, clearcoat: .25, clearcoatRoughness: .4, side: THREE.DoubleSide, vertexColors: true, map: canvasTex(256, 512, (g, w, h) => {
+    const r = g.createLinearGradient(0, 0, w, 0); r.addColorStop(0, '#2f5a30'); r.addColorStop(.5, '#4f8246'); r.addColorStop(1, '#2f5a30'); g.fillStyle = r; g.fillRect(0, 0, w, h)
+    g.strokeStyle = 'rgba(178,205,140,.5)'; g.lineWidth = 6; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke()
+    g.lineWidth = 2; for (let y = 20; y < h + 80; y += 26) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(w / 2, y); g.quadraticCurveTo(w / 2 + s * 60, y - 20, w / 2 + s * 128, y - 70); g.stroke() }
+  }) })
+}
+M.book = M.sofa.clone(); const looks = [M.wall, M.sofa, M.floor], aim = SWATCH.map(s => new THREE.Color(s[0])); aim[2].set('#fff')
+const marble = () => canvasTex(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#e9e7e3'; g.fillRect(0, 0, w, h)
+  for (let i = 0; i < 70; i++) { let x = R() * w, y = R() * h, a = .6 + R() * .5; const main = i < 9; g.strokeStyle = `rgba(110,108,112,${main ? .3 : .07 + R() * .08})`; g.lineWidth = main ? 2.5 : 1 + R() * 14; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 26; k++) { a += R() * .7 - .35; x += Math.cos(a) * 22; y += Math.sin(a) * 22; g.lineTo(x, y) } g.stroke() }
+  g.fillStyle = 'rgba(120,115,108,.7)'; for (let i = 0; i < 4; i++) { g.fillRect(i * 256, 0, 2, h); g.fillRect(0, i * 256, w, 2) }
+}, 2.2, 3.36)
+const plank = (h, s, l) => () => woodTex(h, s, l, 14, coarse ? 1024 : 2048, 2.2, 3.36), floors = [() => floorTex, plank(21, 34, 27), plank(36, 30, 70), marble], made = []
+function dress(i) {   // every look keeps a map and a bump map, so nothing has to recompile
+  const k = S.mats[i], m = looks[i]; stale = true; envWait = 9
+  if (i < 2) aim[i].set(SWATCH[i][k])
+  if (i === 1) { const tex = k === 3 ? knit : k === 4 ? plaster : linen; m.map = m.bumpMap = tex; m.bumpScale = [2.2, 2.2, .6, 3, .9][k]; m.roughness = [.95, .95, .8, .95, .42][k]; m.sheen = [.5, .5, 1, .5, .01][k]; m.sheenRoughness = k === 2 ? .3 : .55; m.sheenColor.set(SWATCH[1][k]).lerp(tint.set('#fff'), .5) }
+  if (i === 2) { m.map = m.bumpMap = made[k] ??= floors[k](); m.roughness = k === 3 ? .18 : .5; m.bumpScale = k === 3 ? .15 : 1.6; m.clearcoat = k === 3 ? .6 : .22 }
+}
+M.wall.shadowSide = M.ceiling.shadowSide = THREE.DoubleSide
+
+/* geometry helpers */
+const V3 = (...a) => new THREE.Vector3(...a)
+const add = (parent, geo, m, x = 0, y = 0, z = 0, cast = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o }
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d)
+const cyl = (a, b, h, n = 40, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open)
+const lathe = (pts, n = 48) => new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(p => new THREE.Vector2(...p))).getPoints(40), n)
+const hard = (pts, n = 72) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), n)
+// one normal per position (no seams between faces), and fabric mapped in metres so the weave is the same size everywhere
+function finish(g) {
+  g.computeVertexNormals()
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, sum = new Map()
+  const key = i => [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 5e3)).join()
+  for (let i = 0; i < p.count; i++) { const k = key(i), v = sum.get(k) || sum.set(k, V3()).get(k); v.add(V3(n.getX(i), n.getY(i), n.getZ(i))) }
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)), x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    ax > ay && ax > az ? uv.setXY(i, z, y) : ay > az ? uv.setXY(i, x, z) : uv.setXY(i, x, y)
+    const v = sum.get(key(i)); v.normalize(); n.setXYZ(i, v.x, v.y, v.z)
+  }
+  return g
+}
+// upholstered block: rounded edges, filled middle, faint creases
+function puff(w, h, d, r = .06, fill = .02, seg = 18) {
+  const g = new THREE.BoxGeometry(2, 2, 2, seg, seg, seg), p = g.attributes.position, half = [w / 2, h / 2, d / 2]
+  for (let i = 0; i < p.count; i++) {
+    const c = [p.getX(i), p.getY(i), p.getZ(i)], face = c.findIndex(v => Math.abs(v) > .9999)
+    const s = c.map((v, k) => Math.sin(v * Math.PI / 2) * half[k]), inn = s.map((v, k) => clamp(v, r - half[k], half[k] - r))
+    const dir = V3(...s.map((v, k) => v - inn[k])).normalize(), o = [face, (face + 1) % 3, (face + 2) % 3]
+    const mid = (1 - c[o[1]] ** 2) * (1 - c[o[2]] ** 2), out = inn.map((v, k) => v + dir.getComponent(k) * r)
+    out[face] += Math.sign(c[face]) * mid * (fill + .0035 * Math.sin(out[o[1]] * 21 + out[o[2]] * 9) * Math.sin(out[o[2]] * 17 - out[o[1]] * 6))
+    p.setXYZ(i, ...out)
+  }
+  return finish(g)
+}
+function pillow(w, h, d) {
+  const g = new THREE.BoxGeometry(2, 2, 2, 26, 26, 1), p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i), v = p.getY(i), s = Math.sign(p.getZ(i))
+    const crease = 1 + .07 * Math.sin(Math.atan2(v, u) * 8) * Math.hypot(u, v) * .6
+    p.setXYZ(i, w / 2 * u * (1 - .09 * (1 - v * v)), h / 2 * v * (1 - .09 * (1 - u * u)), s * d / 2 * Math.pow((1 - u ** 4) * (1 - v ** 4), .55) * crease)
+  }
+  return finish(g)
+}
+const piping = (w, d, r = .06) => {
+  const a = w / 2, b = d / 2, pts = [], c = (x, z, s) => { for (let i = 0; i <= 4; i++) { const t = (s + i / 4) * Math.PI / 2; pts.push(V3(x + Math.cos(t) * r, 0, z + Math.sin(t) * r)) } }
+  c(a - r, b - r, 0); c(r - a, b - r, 1); c(r - a, r - b, 2); c(a - r, r - b, 3)
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'catmullrom', .1), 120, .0065, 7, true)
+}
+
+// shell: back wall has a real opening, so sunlight and curtain shadows are cast rather than painted
+const W = 3.6, H = 2.9, D = 3, wx = 1.75, wy0 = .42, wy1 = 2.5
+const Z = 11, zc = Z / 2 - D   // floor, ceiling and sides run past the camera so no edge ever shows
+add(scene, box(W - wx, H, .2), M.wall, -(W + wx) / 2, H / 2, -D - .1)
+add(scene, box(W - wx, H, .2), M.wall, (W + wx) / 2, H / 2, -D - .1)
+add(scene, box(wx * 2, wy0, .2), M.wall, 0, wy0 / 2, -D - .1)
+add(scene, box(wx * 2, H - wy1, .2), M.wall, 0, (H + wy1) / 2, -D - .1)
+const plane = (w, h, m, p, rx, ry) => { const o = add(scene, new THREE.PlaneGeometry(w, h), m, ...p); o.rotation.set(rx, ry, 0); return o }
+plane(W * 2, Z, M.floor, [0, 0, zc], -Math.PI / 2, 0)
+plane(W * 2, Z, M.ceiling, [0, H, zc], Math.PI / 2, 0)
+plane(Z, H, M.wall, [-W, H / 2, zc], 0, Math.PI / 2)
+plane(Z, H, M.wall, [W, H / 2, zc], 0, -Math.PI / 2)
+for (const [h, t, y] of [[.11, .018, .055], [.012, .026, .112]]) {   // skirting with a small lip
+  add(scene, box(W * 2, h, t), M.white, 0, y, -D + t / 2)
+  for (const s of [-1, 1]) add(scene, box(t, h, Z), M.white, s * (W - t / 2), y, zc)
+}
+// window: outer frame, two mullions, sashes, sill, glass
+const bar = (w, h, d, x, y, z = -D - .1) => add(scene, box(w, h, d), M.white, x, y, z)
+for (const s of [-1, 1]) bar(.06, wy1 - wy0, .12, s * (wx - .03), (wy0 + wy1) / 2)
+for (const y of [wy0 + .03, wy1 - .03]) bar(wx * 2, .06, .12, 0, y)
+for (const s of [-1, 1]) bar(.07, wy1 - wy0, .1, s * wx / 3, (wy0 + wy1) / 2)
+for (const c of [-1, 0, 1]) {
+  const x = c * wx * 2 / 3, w = wx * 2 / 3 - .09, h = wy1 - wy0 - .14, y = (wy0 + wy1) / 2
+  for (const s of [-1, 1]) { bar(.035, h, .05, x + s * (w / 2 - .01), y); bar(w, .035, .05, x, y + s * (h / 2 - .01)) }
+  if (c) { add(scene, box(.018, .12, .012), M.metal, x - c * (w / 2 - .012), 1.4, -D - .065); add(scene, box(.012, .014, .045), M.metal, x - c * (w / 2 - .012), 1.45, -D - .05) }
+}
+add(scene, box(wx * 2 + .16, .035, .26), M.white, 0, wy0 - .012, -D + .02)
+const glass = add(scene, new THREE.PlaneGeometry(wx * 2, wy1 - wy0), new THREE.MeshStandardMaterial({ color: '#cfe0e6', transparent: true, opacity: .07, roughness: .04, metalness: .2, depthWrite: false }), 0, (wy0 + wy1) / 2, -D - .11, false)
+
+// view outside: hazy city with real window grids, soft clouds
+const sky = new THREE.ShaderMaterial({
+  uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, city: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, sunAt: { value: new THREE.Vector2() }, night: { value: 0 }, gain: { value: 1 } },
+  vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `varying vec2 v;uniform vec3 top,low,city,sun;uniform vec2 sunAt;uniform float night,gain;
+  float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.1;a*=.5;}return s;}
+  void layer(inout vec3 c,float k,float base,float amp,float haze,float lit){
+    float q=v.x*k+.3*sin(floor(v.x*k)*9.),i=floor(q),f=fract(q);if(h(vec2(i,k+3.))<.16)return;
+    float roof=base+amp*pow(h(vec2(i,k)),1.6);roof+=step(.35,f)*step(f,.6)*.012*step(.5,h(vec2(i,k+9.)));
+    float in_=smoothstep(.0016,-.0016,v.y-roof);if(in_<=0.)return;
+    float split=.3+.4*h(vec2(i,k+5.));vec3 b=city*mix(.72,1.12,step(split,f))*(.85+.3*h(vec2(i,k+7.)));
+    vec2 g=vec2(f*floor(6.+6.*h(vec2(i,k+2.))),v.y*170.),w=fract(g);float win=smoothstep(.12,.2,w.x)*smoothstep(.88,.8,w.x)*smoothstep(.2,.3,w.y)*smoothstep(.85,.75,w.y);
+    float on=step(.6,h(floor(g)+i*3.7+k));
+    b=mix(b,b*.72+low*.12,win*(1.-night));
+    b=mix(b,low,haze*(.75+.5*smoothstep(roof,.28,v.y)));
+    b+=win*on*night*lit*mix(vec3(1.,.58,.24),vec3(1.,.86,.66),h(floor(g)+2.))*(.35+.65*h(floor(g)+4.));
+    c=mix(c,b,in_);}
+  void main(){vec3 c=mix(low,top,smoothstep(.33,.8,v.y));vec2 d=(v-sunAt)*vec2(2.17,1.);float r=length(d);
+    c+=sun*(.5*exp(-r*7.)+2.*smoothstep(.026,.02,r));
+    float cl=smoothstep(.48,.8,fbm(v*vec2(9.,17.)+3.))*smoothstep(.36,.55,v.y);c=mix(c,mix(low,sun,.35)*1.08,cl*.6*(1.-night*.75));
+    vec2 s=v*vec2(520.,240.);c+=step(.9965,h(floor(s)))*night*(1.-cl)*.8*smoothstep(.4,.1,length(fract(s)-.5));
+    layer(c,58.,.38,.09,.72,.3);layer(c,40.,.34,.13,.42,.6);layer(c,25.,.27,.13,.14,1.1);
+    gl_FragColor=vec4(c*gain,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }` })
+const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), sky); skyMesh.position.set(0, 2.2, -12); scene.add(skyMesh)
+
+// curtains, on a brass rail with rings
+const RY = 2.68
+add(scene, cyl(.014, .014, 4.5, 16), M.brass, 0, RY, -D + .16).rotation.z = Math.PI / 2
+for (const s of [-1, 1]) { add(scene, new THREE.SphereGeometry(.034, 20, 14), M.brass, s * 2.27, RY, -D + .16); add(scene, cyl(.009, .009, .16, 10), M.brass, s * 2.2, RY, -D + .08).rotation.x = Math.PI / 2 }
+const FOLDS = 9
+const curtains = [-1, 1].map(side => ({ side, mesh: add(scene, new THREE.PlaneGeometry(1, 2.62, coarse ? 120 : 200, 14), M.curtain, 0, 1.335, -D + .16), rings: Array.from({ length: FOLDS }, () => add(scene, new THREE.TorusGeometry(.023, .003, 8, 20), M.brass, 0, RY - .008, -D + .16)) }))
+function drapeCurtains(open) {
+  const w = lerp(2.2, .52, open), amp = lerp(.036, .075, open)
+  for (const { side, mesh, rings } of curtains) {
+    const p = mesh.geometry.attributes.position, uv = mesh.geometry.attributes.uv
+    for (let i = 0; i < p.count; i++) {
+      const u = side < 0 ? uv.getX(i) : 1 - uv.getX(i), down = 1 - uv.getY(i), a = u * FOLDS * 2 * Math.PI
+      const wob = Math.sin(u * 5.3 + down * 1.7 + side) * .5 * down                                   // folds drift and open out towards the hem
+      p.setX(i, side * (2.18 - u * w * (1 + .035 * down) + Math.cos(a * 2 + wob) * amp * .12))
+      p.setZ(i, (Math.sin(a + wob) + .22 * Math.sin(a * 2 + 1.3 + wob * 2)) * amp * (.5 + .5 * down) + Math.sin(u * 7 + down * 2.4) * .014 * down)
+    }
+    p.needsUpdate = true; mesh.geometry.computeVertexNormals(); mesh.geometry.computeBoundingSphere()
+    rings.forEach((r, i) => { r.position.x = side * (2.18 - (i + .5) / FOLDS * w); r.rotation.y = Math.PI / 2 })
+  }
+}
+
+// furniture
+const G = {}; for (const n of ['sofa', 'table', 'lamp', 'plant', 'pouf']) scene.add(G[n] = new THREE.Group())
+const blobTex = canvasTex(128, 128, g => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(.55, 'rgba(0,0,0,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128) })
+const blobs = [['sofa', 2.9, 1.45, .8], ['table', 1.2, 1.2, .35], ['pouf', .95, .95, .75], ['plant', .62, .62, .8], ['lamp', .5, .5, .6]].map(([n, w, d, opacity]) => {   // soft contact shadow where furniture meets the floor
+  const b = add(G[n], new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity: opacity * .6, depthWrite: false }), 0, .027, 0, false); b.rotation.x = -Math.PI / 2; return b
+})
+add(G.sofa, puff(2.28, .2, .94, .035, .004), M.sofa, 0, .25, 0)
+add(G.sofa, puff(2.28, .5, .2, .07, .008), M.sofa, 0, .54, -.38)
+for (const s of [-1, 1]) {
+  add(G.sofa, puff(.21, .46, .96, .075, .014), M.sofa, s * 1.06, .42, 0)
+  const seat = add(G.sofa, puff(.94, .19, .76, .055, .028), M.sofa, s * .473, .44, .1)
+  for (const y of [.072, -.072]) add(seat, piping(.945, .765), M.sofa, 0, y, 0)
+  const back = add(G.sofa, puff(.93, .42, .19, .075, .045), M.sofa, s * .472, .73, -.2); back.rotation.x = -.16
+  for (const z of [-.36, .36]) { const l = add(G.sofa, cyl(.024, .013, .16, 18), M.walnut, s * 1.0, .08, z); l.rotation.set(z * .35, 0, s * .12) }
+}
+for (const [m, x, w, r, t] of [[M.cushion, -.77, .46, .3, .1], [M.cushion2, -.45, .42, .08, -.14], [M.cushion2, .5, .44, -.2, .12]]) { const c = add(G.sofa, pillow(w, w, .2), m, x, .76, .02); c.rotation.set(-.3, r, t) }
+{ // knitted throw over the right arm
+  const path = new THREE.CatmullRomCurve3([[1.195, .2], [1.192, .5], [1.17, .64], [1.06, .69], [.955, .645], [.925, .57], [.84, .565], [.7, .572]].map(([x, y]) => V3(x, y, 0)))
+  const g = new THREE.PlaneGeometry(.5, 1, 26, 70), p = g.attributes.position, uv = g.attributes.uv, q = V3()
+  for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = uv.getY(i); path.getPointAt(v, q); const f = .009 * Math.sin(u * 42 + v * 5) * (1 + v); p.setXYZ(i, q.x + (v < .35 ? Math.max(0, f) : 0), q.y + (v >= .3 ? Math.max(0, f) : 0), .1 + u * (1 + .1 * Math.sin(v * 5)) + .02 * Math.sin(v * 7)); uv.setXY(i, u, v) }
+  g.computeVertexNormals(); add(G.sofa, g, M.throw)
+}
+
+add(G.table, hard([[0, -.018], [.44, -.018], [.505, .002], [.52, .012], [.518, .02], [.508, .025], [0, .025]], 96), M.oak, 0, .375, 0)
+{ const uv = G.table.children.at(-1).geometry.attributes, p = uv.position; for (let i = 0; i < p.count; i++) uv.uv.setXY(i, p.getX(i) + .5, p.getZ(i) + .5) }   // grain runs straight across the round top
+for (let i = 0; i < 3; i++) { const a = i * 2.094 + .5, l = add(G.table, cyl(.027, .014, .37, 20), M.oak, Math.cos(a) * .34, .18, Math.sin(a) * .34); l.rotation.set(Math.sin(a) * .17, 0, -Math.cos(a) * -.17) }
+const book = (parent, w, h, d, m, x, y, z, ry) => { const b = new THREE.Group(); b.position.set(x, y, z); b.rotation.y = ry; parent.add(b); add(b, box(w - .012, h - .008, d - .012), M.paper, .003); for (const s of [-1, 1]) add(b, box(w, .004, d), m, 0, s * (h / 2 - .002)); add(b, box(.004, h, d), m, -w / 2 + .002) }
+book(G.table, .3, .032, .22, M.cushion, -.17, .417, .12, .35); book(G.table, .25, .026, .19, M.book, -.17, .447, .12, .12)
+add(G.table, lathe([[.001, 0], [.045, 0], [.078, .05], [.07, .12], [.028, .17], [.026, .2], [.034, .215]]), M.ceramic, .2, .4, -.1)
+for (let i = 0; i < 9; i++) {   // dried grass
+  const a = i * 2.4, lean = .08 + R() * .1, tip = V3(Math.cos(a) * lean, .3 + R() * .16, Math.sin(a) * lean), s = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V3(), V3(tip.x * .2, .2, tip.z * .2), tip), 10, .0016, 5)
+  add(G.table, s, M.paper, .2, .55, -.1); const f = add(G.table, new THREE.SphereGeometry(.013, 10, 8), M.cushion2, .2 + tip.x, .55 + tip.y, -.1 + tip.z); f.scale.y = 3.6; f.rotation.set(tip.z * 3, 0, -tip.x * 3)
+}
+add(G.table, lathe([[.001, .004], [.034, .004], [.04, .02], [.041, .08]]), M.ceramic, .12, .4, .24); { const h = add(G.table, new THREE.TorusGeometry(.022, .005, 10, 24, Math.PI), M.ceramic, .16, .442, .24); h.rotation.z = -Math.PI / 2 }
+add(G.table, cyl(.038, .038, .002, 30), mat('#3b2214', .15), .12, .466, .24, false)
+
+add(G.lamp, hard([[0, 0], [.15, 0], [.155, .006], [.15, .016], [.03, .024], [.012, .04], [0, .04]]), M.brass); add(G.lamp, cyl(.009, .009, 1.42, 16), M.brass, 0, .73, 0)
+add(G.lamp, cyl(.155, .225, .3, 64, true), M.shade, 0, 1.55, 0, false)
+for (const [r, y] of [[.155, 1.7], [.225, 1.4]]) add(G.lamp, new THREE.TorusGeometry(r, .004, 8, 64), M.brass, 0, y, 0, false).rotation.x = Math.PI / 2
+const bulb = add(G.lamp, new THREE.SphereGeometry(.04, 20, 14), new THREE.MeshBasicMaterial(), 0, 1.5, 0, false)
+const lampPoint = new THREE.PointLight('#fff', 1, 9, 2); lampPoint.position.y = 1.62; G.lamp.add(lampPoint)
+const lampSpot = new THREE.SpotLight('#fff', 1, 6, 1.12, .75, 2); lampSpot.position.y = 1.62; lampSpot.target.position.set(0, 0, .02); G.lamp.add(lampSpot, lampSpot.target)
+lampSpot.castShadow = true; lampSpot.shadow.mapSize.set(1024, 1024); lampSpot.shadow.camera.near = .25; lampSpot.shadow.bias = -.0008; lampSpot.shadow.radius = 6
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, blending: THREE.AdditiveBlending, map: canvasTex(128, 128, g => { const r = g.createRadialGradient(64,64,0,64,64,64); r.addColorStop(0,'rgba(255,255,255,.5)'); r.addColorStop(.35,'rgba(255,255,255,.14)'); r.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0,0,128,128) }) }))
+halo.position.y = 1.55; halo.scale.setScalar(1.6); G.lamp.add(halo)
+
+add(G.plant, hard([[0, 0], [.14, 0], [.155, .02], [.19, .3], [.205, .3], [.207, .345], [.19, .348], [.185, .31], [0, .31]]), M.clay)
+{ const soil = new THREE.CircleGeometry(.186, 40), p = soil.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, R() * .008); add(G.plant, soil, mat('#2b1d14', 1), 0, .315, 0, false).rotation.x = -Math.PI / 2 }
+const leafGeo = (len, wide, curl) => {
+  const g = new THREE.PlaneGeometry(1, 1, 10, 18), p = g.attributes.position, uv = g.attributes.uv, col = [], tint = .75 + R() * .5
+  for (let i = 0; i < p.count; i++) { const v = uv.getY(i), u = uv.getX(i) * 2 - 1, half = wide * Math.pow(Math.sin(Math.PI * Math.pow(v, .72)), .8), a = v * curl; p.setXYZ(i, u * half, Math.sin(a) / curl * len, (1 - Math.cos(a)) / curl * len + Math.abs(u) * half * .38 + Math.sin(v * 14 + u * 2) * .004); const s = tint * (.82 + .25 * v); col.push(s * (.9 + tint * .1), s, s * .85) }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g
+}
+for (let i = 0; i < 19; i++) {
+  const a = i * 2.4, k = i / 19, tall = .28 + k * .62, out = .34 - k * .26, end = V3(0, tall, out), pivot = new THREE.Group(); pivot.rotation.y = a; pivot.position.y = .31; G.plant.add(pivot)
+  const g = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V3(0, 0, .02), V3(0, tall * .7, out * .25), end), 14, .006, 6); g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(.95), 3)); add(pivot, g, M.leaf)
+  const l = add(pivot, leafGeo(.36 + R() * .14, .085 + R() * .03, 1 + R() * .5), M.leaf, 0, tall - .01, out); l.rotation.set(.75 - k * .55, R() * .3 - .15, R() * .3 - .15)
+}
+add(G.pouf, puff(.62, .37, .62, .15, .03, 24), M.pouf, 0, .205, 0)
+
+const rugTex = canvasTex(1024, 640, (g, w, h) => {
+  g.fillStyle = '#dccfb9'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a97f5b'; g.lineWidth = 7; g.strokeRect(34, 34, w - 68, h - 68)
+  g.lineWidth = 3; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(w / 2, h, 70 + i * 62, Math.PI, 0); g.stroke() }
+  for (let i = 0; i < 60000; i++) { g.fillStyle = `rgba(${R() > .5 ? '255,250,240' : '70,48,30'},${R() * .2})`; g.fillRect(R() * w, R() * h, 1.6, 4) }
+})
+add(scene, new RoundedBoxGeometry(3.3, .022, 2.1, 3, .01), mat('#fff', 1, { map: rugTex, bumpMap: rugTex, bumpScale: 5 }), 0, .012, -.35, false)
+
+// framed print on the left wall, shelves on the right wall
+const art = new THREE.Group(); art.position.set(-W + .02, 1.68, -.9); art.rotation.y = Math.PI / 2; scene.add(art)
+for (const s of [-1, 1]) { add(art, box(1.2, .03, .04), M.walnut, 0, s * .435); add(art, box(.03, .9, .04), M.walnut, s * .585, 0) }
+add(art, box(1.15, .85, .012), M.paper, 0, 0, -.004); add(art, box(.88, .6, .003), mat('#fff', .85, { map: canvasTex(800, 560, (g, w, h) => {
+  const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, '#e9d9c1'); r.addColorStop(1, '#efc9a2'); g.fillStyle = r; g.fillRect(0, 0, w, h); g.fillStyle = '#cf7f4d'; g.beginPath(); g.arc(540, 210, 95, 0, 7); g.fill()
+  ;[['#9db0a4', 320, 50], ['#6f8c81', 390, 42], ['#3f5e55', 470, 28]].forEach(([c, y, a], k) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 6) g.lineTo(x, y + Math.sin(x / 120 + k * 2) * a + Math.sin(x / 31 + k) * 7); g.lineTo(w, h); g.fill() })
+  for (let i = 0; i < 20000; i++) { g.fillStyle = `rgba(${R() > .5 ? '255,255,255' : '60,40,25'},${R() * .1})`; g.fillRect(R() * w, R() * h, 2, 2) }
+}) }), 0, 0, .004)
+for (const y of [1.3, 1.75]) {
+  add(scene, box(.25, .032, 1.6), M.walnut, W - .125, y, -.8)
+  let z = y > 1.5 ? -1.5 : -.75
+  for (let i = 0; i < 9; i++) {
+    const th = .018 + R() * .03, h = .19 + R() * .09, dp = .14 + R() * .035, m = [M.book, M.cushion, M.white, M.clay, M.brass, M.cushion2][(i * 5 + (y > 1.5 ? 2 : 0)) % 6]
+    const b = new THREE.Group(); b.position.set(W - .04 - dp / 2, y + .016 + h / 2, z += th / 2 + .001); z += th / 2; scene.add(b)
+    add(b, box(dp - .006, h - .008, th - .006), M.paper, .003); for (const s of [-1, 1]) add(b, box(dp, h, .003), m, 0, 0, s * (th / 2 - .0015)); add(b, box(.003, h, th), m, -dp / 2)
+    if (i === 8) { b.rotation.x = -.2; b.position.z += .035 }
+  }
+}
+add(scene, lathe([[.001, 0], [.05, 0], [.09, .07], [.06, .15], [.022, .19], [.028, .22]]), M.ceramic, W - .13, 1.316, -1.3); add(scene, new THREE.SphereGeometry(.062, 32, 24), M.brass, W - .13, 1.378, -1.08)
+add(scene, hard([[0, 0], [.05, 0], [.068, .12], [.062, .12], [0, .1]]), M.clay, W - .13, 1.766, -.3)
+for (let i = 0; i < 14; i++) { const l = add(scene, leafGeo(.14 + R() * .1, .022, 1.7), M.leaf, W - .13, 1.87, -.3); l.rotation.set(.35 + R() * .7, i * 2.4, 0, 'YXZ') }
+
+// pendant (the room's main light) and neon tubes
+add(scene, cyl(.06, .06, .025, 36), M.brass, 0, H - .0125, -.3, false); add(scene, cyl(.003, .003, .5, 8), M.metal, 0, H - .26, -.3, false); add(scene, cyl(.022, .045, .06, 28), M.brass, 0, H - .51, -.3, false)
+const pend = add(scene, new THREE.SphereGeometry(.16, 48, 32), new THREE.MeshPhysicalMaterial({ color: '#fff', roughness: .3, clearcoat: .6, emissive: '#fff' }), 0, H - .68, -.3, false)
+const main = new THREE.PointLight('#fff', 1, 12, 2); main.position.copy(pend.position); scene.add(main)
+if (!coarse) { main.castShadow = true; main.shadow.mapSize.set(1024, 1024); main.shadow.bias = -.002; main.shadow.normalBias = .02; main.shadow.radius = 5; main.shadow.camera.near = .2 }
+const neon = [['#ff2bd0', -1], ['#19d9ff', 1]].map(([c, s]) => {
+  const m = new THREE.MeshStandardMaterial({ color: '#cfc8c0', emissive: c, roughness: .4 })
+  add(scene, cyl(.012, .012, 4.4, 14), m, s * (W - .03), H - .1, -.5, false).rotation.x = Math.PI / 2
+  add(scene, cyl(.012, .012, 2.5, 14), m, s * (W - .04), 1.5, -D + .04, false)
+  const l = new THREE.PointLight(c, 0, 10, 1.8); l.position.set(s * (W - .7), 2, -1.3); scene.add(l); return { m, l }
+})
+
+const sun = new THREE.DirectionalLight('#fff', 1); scene.add(sun, sun.target); sun.target.position.set(0, .4, -.8); sun.castShadow = true
+sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 22 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .02; sun.shadow.radius = 2.5
+const hemi = new THREE.HemisphereLight('#fff', '#8f7a63', 1); scene.add(hemi)
+
+/* bounced light: the lit room is photographed from its middle and used as everyone's surroundings, so walls,
+   brass and varnish pick up the colours that are really there */
+const cube = new THREE.WebGLCubeRenderTarget(coarse ? 64 : 128, { type: THREE.HalfFloatType }), probe = new THREE.CubeCamera(.1, 40, cube), pmrem = new THREE.PMREMGenerator(renderer)
+probe.position.set(0, 1.35, .5); scene.add(probe)
+let envRT = null
+function bounce() {
+  const e = scene.environmentIntensity, vis = halo.visible; scene.environmentIntensity = 0; halo.visible = false
+  probe.update(renderer, scene); scene.environmentIntensity = e; halo.visible = vis
+  envRT = pmrem.fromCubemap(cube.texture, envRT); scene.environment = envRT.texture
+}
+
+/* lamp colour from its temperature, as a camera balanced for 4600 K would see it */
+const KMIN = 2200, KMAX = 6500
+function kelvin(k, out) {
+  const rgb = k => { const t = k / 100; return [255, 99.47 * Math.log(t) - 161.12, t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04].map(v => Math.pow(clamp(v / 255, .001), 2.2)) }
+  const a = rgb(k), b = rgb(4600), c = a.map((v, i) => v / b[i]), m = Math.max(...c)
+  return out.setRGB(...c.map(v => v / m))
+}
+
+/* presets: every value is eased towards, so changing light never snaps */
+const C = c => new THREE.Color(c)
+const PRESETS = [
+  { sun: C('#ffe6c4'), sunI: 7, at: [-4.2, 5.6, -8], hemi: C('#e6effb'), hemiI: 1.05, lamp: .5, main: 2.8, neon: 0, top: C('#4f94d4'), low: C('#d3e4ec'), city: C('#8d9ca8'), disc: C('#fff0cf'), dx: .37, dy: .74, night: 0, gain: 1.25, bg: C('#cfc6b8') },
+  { sun: C('#ff8436'), sunI: 7.5, at: [4.6, 3.1, -9], hemi: C('#ffb08a'), hemiI: .34, lamp: .9, main: 3, neon: 0, top: C('#4b4480'), low: C('#ff9a5c'), city: C('#54384f'), disc: C('#ffb35c'), dx: .57, dy: .52, night: .4, gain: 1.15, bg: C('#6d4636') },
+  { sun: C('#8fb0ff'), sunI: .9, at: [-3.5, 6.5, -8], hemi: C('#5470b0'), hemiI: .16, lamp: 1.1, main: 1.6, neon: 0, top: C('#040919'), low: C('#1a2a52'), city: C('#0b1020'), disc: C('#cfdcff'), dx: .41, dy: .72, night: 1, gain: 1, bg: C('#0d1120') },
+  { sun: C('#7a4dff'), sunI: .8, at: [3.5, 6, -8], hemi: C('#6a3cc0'), hemiI: .22, lamp: .5, main: .5, neon: 1, top: C('#0b0524'), low: C('#7a1c80'), city: C('#12062e'), disc: C('#ff5fd2'), dx: .56, dy: .64, night: 1, gain: 1, bg: C('#140a28') }
+]
+const L = { ...PRESETS[0], at: V3(...PRESETS[0].at), level: S.level, kelvin: S.kelvin, open: 1 }
+for (const k in L) if (L[k].isColor) L[k] = L[k].clone()
+const warm = new THREE.Color(), tint = new THREE.Color()
+const LAYOUTS = [
+  { sofa: [0, -1.75, 0], table: [0, -.35, 0], lamp: [1.68, -1.95, 0], plant: [-2.55, -2.15, 0], pouf: [1.5, -.3, .4] },
+  { sofa: [-2.75, -.7, Math.PI / 2], table: [-1.25, -.7, 0], lamp: [-2.85, -2.35, 0], plant: [2.65, -2.1, 0], pouf: [.55, -.8, 1] }
+]
+for (const n in G) { const [x, z, r] = LAYOUTS[0][n]; G[n].position.set(x, 0, z); G[n].rotation.y = r }
+drapeCurtains(1)
+
+const vAt = V3()
+let settle = 3, envWait = 0, stale = true
+function step(dt) {
+  const P = PRESETS[S.preset], k = 1 - Math.exp(-dt * 3), before = L.open
+  let change = Math.abs(L.level - S.level) + Math.abs(L.kelvin - S.kelvin) / 4000 + Math.abs(L.sunI - P.sunI) + Math.abs(L.main - P.main) + Math.abs(L.neon - P.neon) + Math.abs(L.top.b - P.top.b)
+  for (const n in P) n === 'at' ? L.at.lerp(vAt.set(...P.at), k) : P[n].isColor ? L[n].lerp(P[n], k) : L[n] = lerp(L[n], P[n], k)
+  L.level = lerp(L.level, S.level, 1 - Math.exp(-dt * 7)); L.kelvin = lerp(L.kelvin, S.kelvin, 1 - Math.exp(-dt * 7))
+  L.open = lerp(L.open, +S.open, 1 - Math.exp(-dt * 2.4)); if (Math.abs(L.open - S.open) < .001) L.open = +S.open
+  if (L.open !== before) { drapeCurtains(L.open); change++ }
+  let shift = L.at.distanceTo(vAt.set(...P.at))
+  for (const n in G) { const [lx, z, r] = LAYOUTS[S.layout][n], x = S.layout && camera3.aspect < .8 ? lx * .75 : lx, g = G[n]; shift += Math.abs(g.position.x - x) + Math.abs(g.position.z - z); g.position.x = lerp(g.position.x, x, k); g.position.z = lerp(g.position.z, z, k); g.rotation.y = lerp(g.rotation.y, r, k) }
+  // shadows are redrawn only while something moves: keeps phones cool next to hand tracking
+  if (L.open !== before || shift > .002) settle = 3
+  if (settle > 0) { settle--; renderer.shadowMap.needsUpdate = true }
+
+  looks.forEach((m, i) => { change += Math.abs(m.color.r - aim[i].r) + Math.abs(m.color.b - aim[i].b); m.color.lerp(aim[i], k); glow[i] = Math.max(0, glow[i] - dt * 1.4); m.emissive.set(ACCENT[S.preset]); m.emissiveIntensity = .22 * glow[i] ** 2 })
+  const b = L.level, day = lerp(.4, 1, L.open)
+  kelvin(L.kelvin, warm)
+  sun.color.copy(L.sun); sun.intensity = L.sunI * lerp(.4, 1, b); sun.position.copy(L.at)
+  hemi.color.copy(L.hemi).lerp(tint.copy(warm), .3 * b); hemi.intensity = L.hemiI * lerp(.25, 1, b) * day
+  main.color.copy(warm); main.intensity = L.main * b * 1.9; pend.material.emissive.copy(warm); pend.material.emissiveIntensity = b * clamp(L.main / 2, .3, 1.8)
+  lampPoint.color.copy(warm); lampPoint.intensity = L.lamp * b * 4.5; lampSpot.color.copy(warm); lampSpot.intensity = L.lamp * b * 17
+  M.shade.emissive.copy(warm); M.shade.emissiveIntensity = b * lerp(.7, 1.5, clamp(L.lamp)); bulb.material.color.copy(warm).multiplyScalar(.2 + b * 3)
+  halo.material.color.copy(warm); halo.material.opacity = b * L.lamp * .5
+  for (const { m, l } of neon) { m.emissiveIntensity = L.neon * lerp(1, 5, b); l.intensity = L.neon * lerp(3, 9, b) }
+  M.curtain.emissive.copy(L.low); M.curtain.emissiveIntensity = lerp(.3, .1, L.open) * (1 - L.night * .85) * lerp(.4, 1, b)
+  const u = sky.uniforms; for (const n of ['top', 'low', 'city']) u[n].value.copy(L[n]); u.sun.value.copy(L.disc); u.sunAt.value.set(L.dx, L.dy); u.night.value = L.night; u.gain.value = L.gain
+  scene.background.copy(L.bg)
+
+  if (change + shift > .03) stale = true, envWait += dt; else if (stale) envWait = 9, stale = false
+  if (envWait > (coarse ? .8 : .25)) { envWait = 0; bounce() }
+
+  if (drift) { const a = orbit.getAzimuthalAngle(); if (a > .42) driftDir = 1; if (a < -.42) driftDir = -1; orbit.autoRotate = true; orbit.autoRotateSpeed = driftDir * .28 } else orbit.autoRotate = false
+  orbit.update()
+}
+
+/* quality: computers add corner shading and glow; any device that falls behind steps down by itself */
+const composer = coarse ? null : new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }))
+if (composer) {
+  const ao = new GTAOPass(scene, camera3, 4, 4); ao.updateGtaoMaterial({ radius: .32, distanceExponent: 1.4, thickness: 1, scale: .85, samples: 16 }); ao.updatePdMaterial({ lumaPhi: 1, depthPhi: 1, normalPhi: 1.2, radius: 7, rings: 2, samples: 16 })
+  composer.addPass(new RenderPass(scene, camera3)); composer.addPass(ao); composer.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), .16, .7, 1.1)); composer.addPass(new OutputPass())
+}
+let quality = coarse ? 2 : 3
+const full = () => quality === 3
+function resize() {
+  const w = innerWidth, h = innerHeight, tall = w / h < .8, pr = Math.min(devicePixelRatio, [.8, 1.15, 1.6, 1.5][quality])
+  renderer.setPixelRatio(pr); renderer.setSize(w, h, false); if (full()) { composer.setPixelRatio(pr); composer.setSize(w, h) }
+  halo.visible = !full(); blobs.forEach(b => b.visible = !full())
+  camera3.aspect = w / h; camera3.fov = tall ? 64 : 42
+  tall ? camera3.setViewOffset(w, h, 0, h * .11, w, h) : camera3.clearViewOffset()   // lift the room above the phone panel
+  camera3.updateProjectionMatrix()
+}
+addEventListener('resize', resize); resize()
+
+let last = performance.now(), count = 0, spent = 0, odd = 0
+function frame(now) {
+  const raw = (now - last) / 1000; last = now
+  if (raw < .5) { count++; spent += raw }
+  if (count === 60) { if (spent / 60 > 1 / 24 && quality) { quality--; resize() } count = spent = 0 }
+  step(Math.min(raw, .1))
+  if (coarse && S.cam === 'on' && (odd ^= 1)) return   // on phones, leave every other frame to hand tracking
+  full() ? composer.render() : renderer.render(scene, camera3)
+}
+setLang('th')
+frame(last)
+clearTimeout(bootTimer); removeEventListener('error', bootFail); $('boot').remove()
+renderer.setAnimationLoop(frame)
+
+/* ───────── Self-check: open the page with #test and read the console ───────── */
+if (location.hash === '#test') {
+  const at = (pose, dx = 0, dy = 0) => pose.map(([x, y]) => ({ x: .3 + x * .003 - dx, y: .4 + y * .003 + dy }))   // dx is as the user sees it
+  const ok = (c, m) => { console.assert(c, m); if (!c) throw new Error('self-check: ' + m) }
+  ok(classify(at(PALM)) === 'palm' && classify(at(FIST)) === 'fist' && classify(at(POINT)) === 'point' && classify(at(TWO)) === 'two' && classify(at(TRI)) === 'three', 'poses')
+  let log = []; const mk = () => (log = [], makeGestures({ swipe: d => log.push(d), level: v => log.push('L' + v.toFixed(1)), temp: v => log.push('K' + v.toFixed(1)), part: i => log.push('P' + i), material: d => log.push('M' + d), curtain: o => log.push(o) }))
+  let g = mk(); for (let i = 0; i <= 8; i++) g(at(PALM, i * .04), i * 33)
+  ok(log.join() === '1', 'swipe right = next, once, curtain untouched')
+  for (let i = 0; i <= 8; i++) g(at(PALM, .32 - i * .04), 300 + i * 33); ok(log.join() === '1', 'hand coming back is ignored'); g(null, 1500)
+  for (let i = 0; i <= 8; i++) g(at(PALM, -i * .04), 2000 + i * 33); ok(log.join() === '1,-1', 'swipe left after the cooldown')
+  g = mk(); g(at(PALM), 0); g(at(PALM, .07), 200); g(null, 400); g(at(PALM, .4), 800); ok(log.join() === '1', 'swipe survives a tracking dropout')
+  g = mk(); for (let i = 0; i < 10; i++) g(at(FIST), i * 33); ok(!log.length, 'short fist does nothing'); g(at(FIST), 450); ok(log[0] === false, 'held fist closes')
+  g = mk(); for (let i = 0; i < 10; i++) g(at(POINT, 0, -.4), i * 33); ok(log.at(-1) === 'L1.0', 'finger high = 100%')
+  g = mk(); for (let i = 0; i < 10; i++) g(at(POINT, 0, .4), i * 33); ok(log.at(-1) === 'L0.0', 'finger low = 0%')
+  g = mk(); for (let i = 0; i < 10; i++) g(at(TWO, 0, -.4), i * 33); ok(log.length && log.every(x => x === 'K1.0'), 'two fingers high = coolest, brightness untouched')
+  g = mk(); for (let i = 0; i <= 8; i++) g(at(TRI, i * .04), i * 33); ok(log.join() === 'M1', 'three-finger swipe changes the material, not the light')
+  for (const [dy, want] of [[-.3, 'P0'], [-.12, 'P1'], [.1, 'P2']]) { g = mk(); for (let i = 0; i < 10; i++) g(at(TRI, 0, dy), i * 33); ok(log.at(-1) === want, 'hand height picks ' + want) }
+  const c = k => kelvin(k, new THREE.Color()); ok(c(2200).r > c(2200).b * 2 && c(6500).b > c(6500).r, '2200 K is orange, 6500 K is blue')
+  console.log('self-check passed')
+}
+</script>
+</body>
+</html>
