@@ -24,6 +24,7 @@
   .main{background:var(--accent);color:#1b1714;font-weight:600}
   .main:hover{background:var(--accent);filter:brightness(1.08)}
   .chip[aria-pressed=true]{background:var(--accent);color:#1b1714;font-weight:600}
+  [data-t][aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}
   .beam{height:52px;border-radius:9px;border:2px solid rgba(255,255,255,.14);color:#fff;font-size:12px;font-weight:600;text-align:left;padding:0 5px 28px;text-shadow:0 0 3px #000,0 0 3px #000}
   .beam[aria-pressed=true]{border-color:var(--accent)}
   .page{position:fixed;inset:0;z-index:20;display:flex;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:rgba(20,15,12,.3)}
@@ -101,7 +102,7 @@
       <div id="stHand" class="w-9 shrink-0"></div>
       <div>
         <p id="stText" class="font-medium leading-snug" role="status"></p>
-        <p class="text-xs leading-snug text-white/80 sm:text-sm"><span id="stPreset"></span> · <span data-i="light" class="max-sm:hidden"></span> <b id="stLevel" class="tabular-nums"></b> · <b id="stTemp" class="whitespace-nowrap tabular-nums"></b></p>
+        <p class="text-xs leading-snug text-white/80 sm:text-sm"><span id="stPreset"></span> · <span data-i="light" class="max-sm:hidden"></span> <b id="stLevel" class="tabular-nums"></b> · <b id="stTemp" class="whitespace-nowrap tabular-nums"></b><span id="stTheme" class="max-sm:hidden"></span></p>
       </div>
     </div>
     <div class="flex shrink-0 gap-2">
@@ -131,12 +132,14 @@
         <input id="level" type="range" min="0" max="100" value="70"><output id="levelOut" class="w-12 shrink-0 text-right tabular-nums"></output></label>
       <label class="flex items-center gap-3"><span data-i="temp" class="w-20 shrink-0"></span>
         <input id="temp" type="range" min="2200" max="6500" step="50"><output id="tempOut" class="w-12 shrink-0 whitespace-nowrap text-right text-sm tabular-nums"></output></label>
+      <div id="themes" class="mt-1 grid grid-cols-8 gap-1.5"></div>
       <div id="mats" class="mt-1 grid grid-cols-3 gap-1.5"></div>
-      <div class="mt-1.5 grid grid-cols-4 gap-1.5 text-sm leading-tight">
+      <div class="mt-1.5 grid grid-cols-5 gap-1.5 text-sm leading-tight">
         <button id="curtainBtn" class="btn px-1"></button>
         <button id="layoutBtn" class="btn px-1" data-i="layout"></button>
         <button id="coveBtn" class="btn chip px-1" data-i="cove"></button>
         <button id="ledBtn" class="btn chip px-1" data-i="led"></button>
+        <button id="resetBtn" class="btn px-1" data-i="reset"></button>
       </div>
      </div>
     </div>
@@ -160,14 +163,14 @@ const lerp = (a, b, k) => a + (b - a) * k
 /* ───────── Text ───────── */
 const T = {
   th: { howTitle: 'ใช้มือสั่งห้องได้ 7 แบบ', howTip: 'ยกมือห่างกล้องราว 50 ซม. วางมือกลางภาพ ให้เห็นทั้งฝ่ามือ แล้วค้างนิ่งๆ 1 วินาที ไม่มีกล้องก็กดปุ่มบนจอแทนได้ ภาพจากกล้องอยู่ในเครื่องคุณเท่านั้น', enter: 'เข้าห้อง',
-    light: 'ความสว่าง', temp: 'สีแสง', nextOf: 'เปลี่ยนสี', shape: 'ทรง', back: 'กลับ', hide: 'ซ่อนหรือแสดงปุ่มควบคุม', parts: ['ผนัง', 'โซฟา', 'พื้น', 'สีหลืบ', 'สี LED', 'ทรง LED'], mats: [['ขาวอุ่น', 'เขียวเซจ', 'ดินเผา', 'น้ำเงินเข้ม', 'เทาคอนกรีต'], ['ลินินเขียวเซจ', 'ลินินส้มอิฐ', 'กำมะหยี่น้ำเงิน', 'ผ้าถักสีครีม', 'หนังสีน้ำตาล'], ['ไม้โอ๊ก', 'ไม้วอลนัต', 'ไม้แอชสีอ่อน', 'หินอ่อน'], ['ตามสีแสง', 'ทอง', 'แดง', 'ชมพู', 'ม่วง', 'น้ำเงิน', 'ฟ้า', 'เขียว'], ['ตามสีแสง', 'ทอง', 'แดง', 'ชมพู', 'ม่วง', 'น้ำเงิน', 'ฟ้า', 'เขียว']], two: 'กำลังปรับสีแสง', layout: 'ย้าย เฟอร์นิเจอร์', cove: 'ไฟหลืบ ฝ้า', led: 'ดาวน์ไลท์ LED', curtainOpen: 'เปิดม่าน', curtainClose: 'ปิดม่าน', help: 'วิธีใช้', switchLang: 'Switch to English',
+    light: 'ความสว่าง', temp: 'สีแสง', nextOf: 'เปลี่ยนสี', shape: 'ทรง', back: 'กลับ', hide: 'ซ่อนหรือแสดงปุ่มควบคุม', reset: 'รีเซ็ต', themes: ['เป็นกลาง', 'ดินอบอุ่น', 'พาสเทล', 'น้ำเงิน-ขาว', 'เซจ', 'ดาร์ก', 'ชายหาด', 'ทองอุ่น'], parts: ['ผนัง', 'โซฟา', 'พื้น', 'สีหลืบ', 'สี LED', 'ทรง LED'], mats: [['ขาวอุ่น', 'เขียวเซจ', 'ดินเผา', 'น้ำเงินเข้ม', 'เทาคอนกรีต'], ['ลินินเขียวเซจ', 'ลินินส้มอิฐ', 'กำมะหยี่น้ำเงิน', 'ผ้าถักสีครีม', 'หนังสีน้ำตาล'], ['ไม้โอ๊ก', 'ไม้วอลนัต', 'ไม้แอชสีอ่อน', 'หินอ่อน'], ['ตามสีแสง', 'ทอง', 'แดง', 'ชมพู', 'ม่วง', 'น้ำเงิน', 'ฟ้า', 'เขียว'], ['ตามสีแสง', 'ทอง', 'แดง', 'ชมพู', 'ม่วง', 'น้ำเงิน', 'ฟ้า', 'เขียว']], two: 'กำลังปรับสีแสง', layout: 'ย้าย เฟอร์นิเจอร์', cove: 'ไฟหลืบ ฝ้า', led: 'ดาวน์ไลท์ LED', curtainOpen: 'เปิดม่าน', curtainClose: 'ปิดม่าน', help: 'วิธีใช้', switchLang: 'Switch to English',
     camStart: 'เปิดกล้อง', camStop: 'ปิดกล้อง', camOff: 'เปิดกล้องเพื่อสั่งด้วยมือ', camLoad: 'กำลังเปิดกล้องและตัวจับมือ…',
     errDenied: 'ยังไม่ได้รับอนุญาตให้ใช้กล้อง กดไอคอนกล้องหรือแม่กุญแจบนแถบที่อยู่เพื่ออนุญาต แล้วลองใหม่', errNone: 'ไม่พบกล้อง ใช้ปุ่มบนจอแทนได้', errBusy: 'เปิดกล้องไม่ได้ อาจมีแอปอื่นใช้อยู่', errInApp: 'แอปนี้เปิดกล้องให้เว็บไม่ได้ เปิดลิงก์นี้ใน Safari หรือ Chrome แทน', errFrame: 'หน้านี้ใช้กล้องไม่ได้ ใช้ปุ่มบนจอแทนได้ครบทุกอย่าง', errHttps: 'กล้องใช้ได้เมื่อเปิดเว็บผ่าน https:// เท่านั้น', errNet: 'โหลดตัวจับมือไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่',
     off: 'ยังไม่ได้เปิดกล้อง', none: 'ยกมือให้กล้องเห็น', other: 'เห็นมือแล้ว', move: 'ค้างมือให้นิ่งๆ', point: 'กำลังปรับความสว่าง', palm: 'แบมือ เปิดม่าน', fist: 'กำมือ ปิดม่าน', next: 'ปัดขวา แสงถัดไป', prev: 'ปัดซ้าย แสงก่อนหน้า',
     presets: ['เช้า', 'เย็น', 'กลางคืน', 'นีออน'],
     how: [['ปัดซ้าย-ขวา', 'เปลี่ยนแสงในห้อง'], ['ชูนิ้วชี้ ขึ้น-ลง', 'ปรับความสว่าง'], ['ชู 2 นิ้ว ขึ้น-ลง', 'ขึ้น\u00a0=\u00a0ขาว ลง\u00a0=\u00a0อุ่น'], ['ชู 3 นิ้ว แล้วปัด', 'เปลี่ยนสีและวัสดุ มือสูง = ผนัง กลาง = โซฟา ต่ำ = พื้น'], ['ชูนิ้วชี้+ก้อย แล้วปัด', 'มือสูง = สีไฟหลืบ กลาง = สี LED ต่ำ = ทรงแสง LED'], ['แบมือค้างไว้', 'เปิดม่าน'], ['กำมือค้างไว้', 'ปิดม่าน']] },
   en: { howTitle: 'Seven ways to control the room', howTip: 'Hold your hand about 50 cm from the camera, centred in view, and keep it still for a second. No camera? Use the on-screen buttons. Camera images stay on your device.', enter: 'Enter the room',
-    light: 'Brightness', temp: 'Light tone', nextOf: 'Change', shape: 'Beam', back: 'Back', hide: 'Hide or show the controls', parts: ['Wall', 'Sofa', 'Floor', 'Cove', 'LED', 'Beam'], mats: [['Warm white', 'Sage', 'Terracotta', 'Deep blue', 'Concrete grey'], ['Sage linen', 'Rust linen', 'Navy velvet', 'Cream knit', 'Tan leather'], ['Oak', 'Walnut', 'Pale ash', 'Marble'], ['Same as light tone', 'Gold', 'Red', 'Pink', 'Violet', 'Blue', 'Cyan', 'Green'], ['Same as light tone', 'Gold', 'Red', 'Pink', 'Violet', 'Blue', 'Cyan', 'Green']], two: 'Adjusting light tone', layout: 'Move furniture', cove: 'Cove light', led: 'LED spots', curtainOpen: 'Open curtains', curtainClose: 'Close curtains', help: 'How to use', switchLang: 'เปลี่ยนเป็นภาษาไทย',
+    light: 'Brightness', temp: 'Light tone', nextOf: 'Change', shape: 'Beam', back: 'Back', hide: 'Hide or show the controls', reset: 'Reset', themes: ['Neutral', 'Warm earthy', 'Soft pastel', 'Navy & white', 'Sage', 'Moody', 'Coastal', 'Golden'], parts: ['Wall', 'Sofa', 'Floor', 'Cove', 'LED', 'Beam'], mats: [['Warm white', 'Sage', 'Terracotta', 'Deep blue', 'Concrete grey'], ['Sage linen', 'Rust linen', 'Navy velvet', 'Cream knit', 'Tan leather'], ['Oak', 'Walnut', 'Pale ash', 'Marble'], ['Same as light tone', 'Gold', 'Red', 'Pink', 'Violet', 'Blue', 'Cyan', 'Green'], ['Same as light tone', 'Gold', 'Red', 'Pink', 'Violet', 'Blue', 'Cyan', 'Green']], two: 'Adjusting light tone', layout: 'Move furniture', cove: 'Cove light', led: 'LED spots', curtainOpen: 'Open curtains', curtainClose: 'Close curtains', help: 'How to use', switchLang: 'เปลี่ยนเป็นภาษาไทย',
     camStart: 'Start Camera', camStop: 'Stop camera', camOff: 'Turn on the camera to use your hand', camLoad: 'Starting camera and hand tracking…',
     errDenied: 'Camera access is blocked. Allow it from the camera or lock icon in the address bar, then try again.', errNone: 'No camera found. You can use the buttons instead.', errBusy: 'Could not open the camera. Another app may be using it.', errInApp: 'This app does not give web pages the camera. Open the link in Safari or Chrome.', errFrame: 'The camera is not available on this page. The on-screen buttons do everything.', errHttps: 'The camera only works when this page is opened over https://', errNet: 'Could not load hand tracking. Check your connection and try again.',
     off: 'Camera is off', none: 'Show your hand to the camera', other: 'Hand detected', move: 'Hold your hand still', point: 'Adjusting brightness', palm: 'Open palm: curtains open', fist: 'Fist: curtains close', next: 'Swipe right: next light', prev: 'Swipe left: previous light',
@@ -233,7 +236,11 @@ function makeGestures(on) {
 }
 
 /* ───────── State and UI ───────── */
-const S = { preset: 0, level: .7, kelvin: 3700, open: true, cove: true, led: true, layout: 0, part: 1, mats: [0, 0, 0, 0, 0, 0], cam: 'off', status: 'off' }
+const S = { preset: 0, level: .7, kelvin: 3700, open: true, cove: true, led: true, layout: 0, part: 1, mats: [0, 0, 0, 0, 0, 0], theme: -1, cam: 'off', status: 'off' }
+const SAVED = ['preset', 'level', 'kelvin', 'open', 'cove', 'led', 'layout', 'mats', 'theme']   // what survives a reload; Reset puts these back
+const DEF = { ...S, level: matchMedia('(pointer:coarse)').matches ? .85 : .7 }   // phones start a little brighter
+for (const k of SAVED) S[k] = Array.isArray(DEF[k]) ? [...DEF[k]] : DEF[k]
+try { const d = JSON.parse(localStorage.getItem('gesture-room-v1')) || {}; for (const k of SAVED) if (k in d) S[k] = d[k] } catch {}
 const ACCENT = ['#ffd08a', '#ff9d6b', '#a9c3ff', '#ff7ad9']
 const HAND = { palm: PALM, fist: FIST, point: POINT, two: TWO, three: TRI, rock: ROCK }
 let statusLock = 0
@@ -261,15 +268,29 @@ SWATCH[5] = BEAMS.map(b => {   // little picture of the beam on a wall
   }
   g.putImageData(im, 0, 0); return `top/cover url(${c.toDataURL()})`
 })
+/* colour themes from the palette chart: wall, sofa, floor, cove light and LED colour */
+const THEMES = [
+  { wall: '#f3efe7', sofa: '#c8bfb2', floor: '#a68d72', cove: '#fff4e0', led: '#fff1d6' },
+  { wall: '#e2c9a6', sofa: '#b5532f', floor: '#6b4730', cove: '#ffb36b', led: '#ffc98a' },
+  { wall: '#f5e6e6', sofa: '#e9c6cf', floor: '#e8dcc8', cove: '#d8d0f5', led: '#d6f0e0' },
+  { wall: '#f4f4f2', sofa: '#1f2f4d', floor: '#c9c4bb', cove: '#ffffff', led: '#ffd27a' },
+  { wall: '#e6e1d3', sofa: '#9aa98b', floor: '#8a6b4f', cove: '#f4efe3', led: '#eef5e6' },
+  { wall: '#2a2a2e', sofa: '#5a1c22', floor: '#1d1a18', cove: '#ffb84d', led: '#ffcf70' },
+  { wall: '#f2f8f9', sofa: '#4aa3b5', floor: '#e8d9b8', cove: '#9fd8e4', led: '#ffffff' },
+  { wall: '#f6e3b8', sofa: '#c98f2b', floor: '#8a5a2b', cove: '#ffb84d', led: '#ffd9a0' }
+]
+const THEME_KEYS = ['wall', 'sofa', 'floor']
+function applyTheme(i) { S.theme = i; for (const p of [0, 1, 2]) { glow[p] = 1; dress(p) } sync() }
 const matName = i => i === 5 ? `${t('shape')} ${S.mats[5] + 1}` : t('mats')[i][S.mats[i]]
 function pickPart(i) { if (S.part !== i) { S.part = i; if (i < 3) glow[i] = 1; drawStatus() } }
-function nextMat(i, d = 1) { const n = SWATCH[i].length; S.part = i; S.mats[i] = (S.mats[i] + d + n) % n; if (i < 3) { glow[i] = 1; dress(i) } else S[i === 3 ? 'cove' : 'led'] = true; drawStatus(); sync() }
+function nextMat(i, d = 1) { const n = SWATCH[i].length; S.part = i; S.theme = -1; S.mats[i] = (S.mats[i] + d + n) % n; if (i < 3) { glow[i] = 1; dress(i) } else S[i === 3 ? 'cove' : 'led'] = true; drawStatus(); sync() }
 const glow = [0, 0, 0]
 function sync() {
   ;[...$('mats').children].forEach((b, i) => { b.setAttribute('aria-label', `${t('nextOf')} ${t('parts')[i]}: ${matName(i)}`); b.firstChild.style.background = SWATCH[i][S.mats[i]] })
   document.documentElement.style.setProperty('--accent', ACCENT[S.preset])
   const pct = Math.round(S.level * 100) + '%'
   $('stPreset').textContent = t('presets')[S.preset]
+  $('stTheme').textContent = (S.theme >= 0 ? ' · ' + t('themes')[S.theme] : '') + ' · ' + t('shape') + ' ' + (S.mats[5] + 1)
   $('stLevel').textContent = $('levelOut').textContent = pct
   $('level').value = Math.round(S.level * 100); $('level').style.setProperty('--v', pct)
   $('temp').value = S.kelvin; $('stTemp').textContent = $('tempOut').textContent = Math.round(S.kelvin / 50) * 50 + ' K'
@@ -277,6 +298,8 @@ function sync() {
   $('coveBtn').setAttribute('aria-pressed', S.cove); $('ledBtn').setAttribute('aria-pressed', S.led)
   $('curtainBtn').textContent = t(S.open ? 'curtainClose' : 'curtainOpen')
   ;[...$('presets').children].forEach((b, i) => b.setAttribute('aria-pressed', i === S.preset))
+  ;[...$('themes').children].forEach((b, i) => b.setAttribute('aria-pressed', i === S.theme))
+  try { localStorage.setItem('gesture-room-v1', JSON.stringify(Object.fromEntries(SAVED.map(k => [k, S[k]])))) } catch {}
 }
 function drawCam() {
   $('camBtn').textContent = t(S.cam === 'on' ? 'camStop' : 'camStart')
@@ -290,6 +313,7 @@ function setLang(l) {
   $('howCards').innerHTML = [[PALM, 'sway'], [POINT, 'bob'], [TWO, 'bob'], [TRI, 'sway'], [ROCK, 'sway'], [PALM, ''], [FIST, '']].map(([p, c], i) =>
     `<div class="flex items-center gap-4 rounded-2xl bg-white/10 px-4 py-1 sm:flex-col sm:py-5 sm:text-center"><div class="w-14 shrink-0 sm:w-20">${handSVG(p, c)}</div><div><h2 class="text-lg font-semibold leading-snug">${t('how')[i][0]}</h2><p class="text-white/85">${t('how')[i][1]}</p></div></div>`).join('')
   $('presets').innerHTML = t('presets').map((n, i) => `<button class="btn chip px-1 text-sm" data-p="${i}">${n}</button>`).join('')
+  $('themes').innerHTML = THEMES.map((th, i) => `<button class="h-9 rounded-xl border-2 border-white/70" data-t="${i}" aria-label="${t('themes')[i]}" title="${t('themes')[i]}" style="background:linear-gradient(90deg,${th.wall} 34%,${th.sofa} 34% 67%,${th.floor} 67%)"></button>`).join('')
   $('mats').innerHTML = t('parts').map((n, i) => `<button class="btn flex items-center justify-center gap-1.5 px-1 text-sm" data-m="${i}"><i class="h-5 w-5 rounded-full border-2 border-white/80"></i>${n}</button>`).join('')
   $('beams').innerHTML = SWATCH[5].map((bg, i) => `<button class="beam" data-b="${i}" aria-label="${t('shape')} ${i + 1}" style="background:${bg}">${i + 1}</button>`).join('')
   $('hideBtn').setAttribute('aria-label', t('hide'))
@@ -305,6 +329,8 @@ $('enter').onclick = () => show('pageMain')
 $('helpBtn').onclick = () => show('pageHow')
 $('langBtn').onclick = () => setLang(lang === 'th' ? 'en' : 'th')
 $('presets').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { S.preset = +b.dataset.p; sync() } }
+$('themes').onclick = e => { const b = e.target.closest('[data-t]'); if (b) applyTheme(+b.dataset.t) }
+$('resetBtn').onclick = () => { for (const k of SAVED) S[k] = Array.isArray(DEF[k]) ? [...DEF[k]] : DEF[k]; for (const p of [0, 1, 2]) dress(p); sync() }
 $('mats').onclick = e => { const b = e.target.closest('[data-m]'); if (b) +b.dataset.m === 5 ? shapes(true) : nextMat(+b.dataset.m) }
 const shapes = on => { $('shapes').hidden = !on; $('controls').hidden = on }
 $('shapesBack').onclick = () => shapes(false)
@@ -459,7 +485,7 @@ const marble = () => canvasTex(1024, 1024, (g, w, h) => {
 const plank = (h, s, l) => () => woodTex(h, s, l, 14, coarse ? 1024 : 2048, 2.2, 3.36), floors = [() => floorTex, plank(21, 34, 27), plank(36, 30, 70), marble], made = []
 function dress(i) {   // every look keeps a map and a bump map, so nothing has to recompile
   const k = S.mats[i], m = looks[i]; stale = true; envWait = 9
-  if (i < 2) aim[i].set(SWATCH[i][k])
+  if (i < 3) aim[i].set(S.theme >= 0 ? THEMES[S.theme][THEME_KEYS[i]] : i < 2 ? SWATCH[i][k] : '#fff')
   if (i === 1) { const tex = k === 3 ? knit : k === 4 ? plaster : linen; m.map = m.bumpMap = tex; m.bumpScale = [2.2, 2.2, .6, 3, .9][k]; m.roughness = [.95, .95, .8, .95, .42][k]; m.sheen = [.5, .5, 1, .5, .01][k]; m.sheenRoughness = k === 2 ? .3 : .55; m.sheenColor.set(SWATCH[1][k]).lerp(tint.set('#fff'), .5) }
   if (i === 2) { m.map = m.bumpMap = made[k] ??= floors[k](); m.roughness = k === 3 ? .18 : .5; m.bumpScale = k === 3 ? .15 : 1.6; m.clearcoat = k === 3 ? .6 : .22 }
 }
@@ -793,7 +819,7 @@ function step(dt) {
   hemi.color.copy(L.hemi).lerp(tint.copy(warm), .3 * b); hemi.intensity = L.hemiI * lerp(.25, 1, b) * day
   main.color.copy(warm); main.intensity = L.main * b * 1.9; pend.material.emissive.copy(warm); pend.material.emissiveIntensity = b * clamp(L.main / 2, .3, 1.8)
   lampPoint.color.copy(warm); lampPoint.intensity = L.lamp * b * 4.5; lampSpot.color.copy(warm); lampSpot.intensity = L.lamp * b * 17
-  S.mats[3] ? coveAim.set(SWATCH[3][S.mats[3]]) : coveAim.copy(warm).lerp(violet, L.neon * .85); S.mats[4] ? ledAim.set(SWATCH[4][S.mats[4]]) : ledAim.copy(warm)
+  S.theme >= 0 ? coveAim.set(THEMES[S.theme].cove) : S.mats[3] ? coveAim.set(SWATCH[3][S.mats[3]]) : coveAim.copy(warm).lerp(violet, L.neon * .85); S.theme >= 0 ? ledAim.set(THEMES[S.theme].led) : S.mats[4] ? ledAim.set(SWATCH[4][S.mats[4]]) : ledAim.copy(warm)
   coveTint.lerp(coveAim, k * 1.4 > 1 ? 1 : k * 1.4); ledTint.lerp(ledAim, k * 1.4 > 1 ? 1 : k * 1.4)
   coveMat.emissive.copy(coveTint); coveMat.emissiveIntensity = L.cove * b * 2.4; strip.color.copy(coveTint).multiplyScalar(.2 + L.cove * b * 1.7)
   ledMat.color.copy(ledTint).multiplyScalar(.12 + L.led * b * 3.5); for (const l of spots) { l.color.copy(ledTint); l.intensity = L.led * b * (S.mats[4] ? 6 : 3.6) }
@@ -838,6 +864,7 @@ function frame(now) {
   if (coarse && S.cam === 'on' && (odd ^= 1)) return   // on phones, leave every other frame to hand tracking
   full() ? composer.render() : renderer.render(scene, camera3)
 }
+for (const p of [0, 1, 2]) dress(p)
 setLang('th')
 frame(last)
 clearTimeout(bootTimer); removeEventListener('error', bootFail); $('boot').remove()
@@ -865,6 +892,8 @@ if (location.hash === '#test') {
   for (const [dy, want] of [[-.3, 'P0'], [-.12, 'P1'], [.1, 'P2']]) { g = mk(); for (let i = 0; i < 10; i++) g(at(TRI, 0, dy), i * 33); ok(log.at(-1) === want, 'hand height picks ' + want) }
   const c = k => kelvin(k, new THREE.Color()); ok(c(2200).r > c(2200).b * 2 && c(6500).b > c(6500).r, '2200 K is orange, 6500 K is blue')
   g = mk(); for (let i = 0; i < 24; i++) g(at(PALM, (i % 2) * .04), i * 33); ok(log.length && log.every(x => x === true), 'hand jitter does not cancel a palm hold')
+  applyTheme(3); ok(aim[0].equals(new THREE.Color(THEMES[3].wall)), 'theme paints the walls')
+  $('resetBtn').click(); ok(S.theme === -1 && S.level === DEF.level && aim[0].equals(new THREE.Color(SWATCH[0][0])), 'reset goes back to the defaults')
   console.log('self-check passed')
 }
 </script>
