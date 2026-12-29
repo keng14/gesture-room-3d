@@ -244,6 +244,12 @@ try { const d = JSON.parse(localStorage.getItem('gesture-room-v1')) || {}; for (
 const ACCENT = ['#ffd08a', '#ff9d6b', '#a9c3ff', '#ff7ad9']
 const HAND = { palm: PALM, fist: FIST, point: POINT, two: TWO, three: TRI, rock: ROCK }
 let statusLock = 0
+/* screen saver: after IDLE ms without mouse, touch, key or hand, the camera sways and the cove light wanders */
+const IDLE = 15000
+let awake = performance.now(), mouseAt = ''
+const wake = () => { awake = performance.now() }
+for (const n of ['pointerdown', 'wheel', 'keydown', 'touchmove']) addEventListener(n, wake, { capture: true, passive: true })
+addEventListener('pointermove', e => { const at = e.screenX + ',' + e.screenY; if (at !== mouseAt) { mouseAt = at; wake() } }, true)   // browsers also send moves for a mouse at rest
 
 function setStatus(k, lock = 0) {
   const now = performance.now()
@@ -368,6 +374,7 @@ function onResults(r) {
   if (cam.width !== w || cam.height !== h) { cam.width = w; cam.height = h }
   cx.save(); cx.translate(w, 0); cx.scale(-1, 1); cx.drawImage(r.image, 0, 0, w, h)
   if (lm) {
+    wake()
     cx.lineWidth = w / 90; cx.lineCap = 'round'; cx.strokeStyle = '#fff'; cx.fillStyle = ACCENT[S.preset]
     cx.beginPath(); BONES.forEach(([a, b]) => { cx.moveTo(lm[a].x * w, lm[a].y * h); cx.lineTo(lm[b].x * w, lm[b].y * h) }); cx.stroke()
     lm.forEach(p => { cx.beginPath(); cx.arc(p.x * w, p.y * h, w / 65, 0, 7); cx.fill() })
@@ -417,6 +424,9 @@ const camera3 = new THREE.PerspectiveCamera(42, 1, .1, 60); camera3.position.set
 const orbit = new OrbitControls(camera3, renderer.domElement)
 Object.assign(orbit, { enableDamping: true, dampingFactor: .06, enablePan: false, minDistance: 3, maxDistance: 8, minPolarAngle: 1.05, maxPolarAngle: 1.56, minAzimuthAngle: -.75, maxAzimuthAngle: .75, rotateSpeed: .5 })
 orbit.target.set(0, 1.08, -.9)
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches   // these visitors get the colours without the moving camera
+let swayDir = 1, hueAt = 0
+const hueAim = new THREE.Color()
 
 /* textures are drawn here, so there are no image files to download */
 const R = Math.random
@@ -794,10 +804,11 @@ scene.traverse(o => { if (o.material) o.material.onBeforeCompile = sh => { sh.un
 const vAt = V3()
 let settle = 3, envWait = 0, stale = true
 function step(dt) {
+  const now = performance.now(), saver = now - awake > IDLE
   const P = PRESETS[S.preset], k = 1 - Math.exp(-dt * 3), before = L.open
   let change = Math.abs(L.level - S.level) + Math.abs(L.kelvin - S.kelvin) / 4000 + Math.abs(L.sunI - P.sunI) + Math.abs(L.main - P.main) + Math.abs(L.neon - P.neon) + Math.abs(L.top.b - P.top.b)
   for (const n in P) n === 'at' ? L.at.lerp(vAt.set(...P.at), k) : P[n].isColor ? L[n].lerp(P[n], k) : L[n] = lerp(L[n], P[n], k)
-  for (const n of ['cove', 'led']) { change += Math.abs(L[n] - S[n]); L[n] = lerp(L[n], +S[n], 1 - Math.exp(-dt * 5)) }
+  for (const n of ['cove', 'led']) { const on = +(S[n] || saver && n === 'cove'); change += Math.abs(L[n] - on); L[n] = lerp(L[n], on, 1 - Math.exp(-dt * 5)) }
   L.level = lerp(L.level, S.level, 1 - Math.exp(-dt * 7)); L.kelvin = lerp(L.kelvin, S.kelvin, 1 - Math.exp(-dt * 7))
   L.open = lerp(L.open, +S.open, 1 - Math.exp(-dt * 2.4)); if (Math.abs(L.open - S.open) < .001) L.open = +S.open
   if (L.open !== before) { drapeCurtains(L.open); change++ }
@@ -817,7 +828,11 @@ function step(dt) {
   main.color.copy(warm); main.intensity = L.main * b * 1.9; pend.material.emissive.copy(warm); pend.material.emissiveIntensity = b * clamp(L.main / 2, .3, 1.8)
   lampPoint.color.copy(warm); lampPoint.intensity = L.lamp * b * 4.5; lampSpot.color.copy(warm); lampSpot.intensity = L.lamp * b * 17
   S.theme >= 0 ? coveAim.set(THEMES[S.theme].cove) : S.mats[3] ? coveAim.set(SWATCH[3][S.mats[3]]) : coveAim.copy(warm).lerp(violet, L.neon * .85); S.theme >= 0 ? ledAim.set(THEMES[S.theme].led) : S.mats[4] ? ledAim.set(SWATCH[4][S.mats[4]]) : ledAim.copy(warm)
-  coveTint.lerp(coveAim, k * 1.4 > 1 ? 1 : k * 1.4); ledTint.lerp(ledAim, k * 1.4 > 1 ? 1 : k * 1.4)
+  if (saver) {
+    if (now > hueAt) { hueAt = now + 5000; hueAim.setHSL(R(), 1, .5) }
+    coveAim.copy(hueAim)
+  } else hueAt = 0
+  coveTint.lerp(coveAim, saver ? 1 - Math.exp(-dt * .9) : k * 1.4 > 1 ? 1 : k * 1.4); ledTint.lerp(ledAim, k * 1.4 > 1 ? 1 : k * 1.4)
   coveMat.emissive.copy(coveTint); coveMat.emissiveIntensity = L.cove * b * 2.4; strip.color.copy(coveTint).multiplyScalar(.2 + L.cove * b * 1.7)
   ledMat.color.copy(ledTint).multiplyScalar(.12 + L.led * b * 3.5); for (const l of spots) { l.color.copy(ledTint); l.intensity = L.led * b * (S.mats[4] ? 6 : 3.6) }
   M.shade.emissive.copy(warm); M.shade.emissiveIntensity = b * lerp(.7, 1.5, clamp(L.lamp)); bulb.material.color.copy(warm).multiplyScalar(.2 + b * 3)
@@ -830,7 +845,8 @@ function step(dt) {
   if (change + shift > .03) stale = true, envWait += dt; else if (stale) envWait = 9, stale = false
   if (envWait > (coarse ? .8 : .25)) { envWait = 0; bounce() }
 
-  orbit.update()
+  const a = orbit.getAzimuthalAngle(); if (a > .42) swayDir = 1; if (a < -.42) swayDir = -1
+  orbit.autoRotate = saver && !calm; orbit.autoRotateSpeed = swayDir * .4; orbit.update(dt)
 }
 
 /* quality: computers add corner shading and glow; any device that falls behind steps down by itself */
