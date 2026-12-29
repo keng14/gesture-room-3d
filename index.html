@@ -417,9 +417,6 @@ const camera3 = new THREE.PerspectiveCamera(42, 1, .1, 60); camera3.position.set
 const orbit = new OrbitControls(camera3, renderer.domElement)
 Object.assign(orbit, { enableDamping: true, dampingFactor: .06, enablePan: false, minDistance: 3, maxDistance: 8, minPolarAngle: 1.05, maxPolarAngle: 1.56, minAzimuthAngle: -.75, maxAzimuthAngle: .75, rotateSpeed: .5 })
 orbit.target.set(0, 1.08, -.9)
-// slow drift until the visitor takes hold of the view
-let drift = !matchMedia('(prefers-reduced-motion:reduce)').matches, driftDir = 1
-orbit.addEventListener('start', () => drift = false)
 
 /* textures are drawn here, so there are no image files to download */
 const R = Math.random
@@ -833,7 +830,6 @@ function step(dt) {
   if (change + shift > .03) stale = true, envWait += dt; else if (stale) envWait = 9, stale = false
   if (envWait > (coarse ? .8 : .25)) { envWait = 0; bounce() }
 
-  if (drift) { const a = orbit.getAzimuthalAngle(); if (a > .42) driftDir = 1; if (a < -.42) driftDir = -1; orbit.autoRotate = true; orbit.autoRotateSpeed = driftDir * .28 } else orbit.autoRotate = false
   orbit.update()
 }
 
